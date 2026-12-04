@@ -1,16 +1,14 @@
 # hover.nvim features
 
-hover.nvim draws one float and knows almost nothing. What it does know is
-mostly a set of decisions about **when to stay quiet**, and that is where the
-interesting part sits: nearly every one of those decisions was made against a
-measurement that contradicted the intuition it was meant to confirm.
+hover.nvim draws one float. Most of its features decide when that float stays
+closed, and many of those decisions were changed after a measurement.
 
-These pages carry that half. [The README](../../README.md) says what the plugin
-does, [commands.md](../commands.md) and [configuration.md](../configuration.md)
-say what to type and what to set, and [BINDINGS.md](../BINDINGS.md) says which
-key does it. Here is **why each feature has the shape it has** — the numbers,
-the alternatives that were rejected, and the bugs that changed the design.
-[docs/README.md](../README.md) indexes all of it.
+[The README](../../README.md) says what the plugin does,
+[commands.md](../commands.md) and [configuration.md](../configuration.md) say
+what to type and what to set, and [BINDINGS.md](../BINDINGS.md) says which key
+does it. These pages explain **why each feature has its current shape**: the
+numbers, the alternatives that were rejected, and the bugs that changed the
+design. [docs/README.md](../README.md) indexes all of it.
 
 - **[QUIET.md](QUIET.md)** — why so little is on by default: the noise
   diagnosis this started from, the two axes the opt-in model was built on and

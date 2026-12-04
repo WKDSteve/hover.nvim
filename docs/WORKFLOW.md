@@ -2,13 +2,10 @@
 
 Every feature here is documented on its own elsewhere ([Features](FEATURES/README.md),
 [Commands](commands.md), [Bindings](BINDINGS.md), [Configuration](configuration.md)).
-This is the different question: once several of them exist, *how do they actually
-combine* while reading and writing real files.
+This page shows how they work together while reading and writing real files.
 
-Almost all of it comes back to one thing. This plugin puts a float over the paragraph you
-were reading, and the only reason that is ever welcome is that the float is worth more
-than the paragraph. Every lever below is a way of saying where that line sits for you
-right now.
+Most of the settings below decide when a float is shown over the text being read,
+and when it stays closed.
 
 A link that shows a login page instead of its content is a different problem with its own
 page: [WORKFLOW-LOGIN-PAGES.md](WORKFLOW-LOGIN-PAGES.md).
