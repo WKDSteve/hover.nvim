@@ -378,7 +378,7 @@ end
 --- them. From the reader's chair that is a broken feature, and the only way
 --- to find out was to read `DEFAULTS`.
 ---
---- **Not folded into `implies`, and that is the whole point of the field.**
+--- **Not folded into `implies`, and that is the point of the field.**
 --- Implication runs upward through switches that answer the same question --
 --- "may this hover at all" -- and turning a parent on is free of surprises.
 --- `auto_hover` answers a different one, "may this open *without being

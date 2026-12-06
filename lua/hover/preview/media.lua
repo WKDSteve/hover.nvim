@@ -616,7 +616,7 @@ end
 ---@internal
 --- Rasterized pages, keyed by file *and* mtime: a PDF that changed on disk
 --- must not answer with the old page. The PNGs outlive the float they were
---- drawn into — that is the whole point, a second hover over the same PDF
+--- drawn into — that is the point, a second hover over the same PDF
 --- should not shell out to pdftoppm again — so they are cleaned up once at
 --- exit rather than per close.
 ---@type table<string, string>

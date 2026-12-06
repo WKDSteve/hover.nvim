@@ -513,7 +513,7 @@ function M.open(lines, opts)
   -- first line is a verdict rather than content: the "missing" preview's ✗
   -- marker, an HTTP error status, a "this file has no text in it" badge. A
   -- filetype cannot express "this one line means something", and in each of
-  -- those previews that line is the whole point.
+  -- those previews that line is the point.
   --
   -- `default = true` on the link, set here rather than at setup(): a
   -- colorscheme loaded after us must be able to override it, and a user who

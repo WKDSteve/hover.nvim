@@ -1786,7 +1786,7 @@ end
 --- cursor" and "open what this float is showing" are the same thing, so the
 --- key needs no new vocabulary and is borrowed and restored like every other.
 ---
---- **Through open.nvim when it is installed**, which is the whole point of
+--- **Through open.nvim when it is installed**, which is the point of
 --- routing rather than opening directly: it knows the difference between a
 --- path that wants a file manager, a URL that wants a browser, and the
 --- handler the user configured for either. Without it, `vim.ui.open` is the
@@ -2467,7 +2467,7 @@ end
 
 --- Magnify a detail of the picture on screen, or step back out.
 ---
---- **This is not `resize`, and the difference is the whole point.** `resize`
+--- **This is not `resize`, and the difference is the point.** `resize`
 --- changes the box and letterboxes the *whole* picture into it: the framing
 --- never changes, and it costs no process at all. A zoom keeps the box and
 --- cuts the source, so what is on screen is a smaller part of the picture,

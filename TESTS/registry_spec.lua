@@ -1275,7 +1275,7 @@ describe("a force-only contribution, reached through hover.show", function()
     local asked = only_on_request()
     assert.is_false(hover.show())
     assert.is_false(float.is_open())
-    assert.equals(0, asked.n, "the whole point is that this is never asked automatically")
+    assert.equals(0, asked.n, "the point is that this is never asked automatically")
   end)
 
   it("still does not earn the buffer a CursorHold", function()

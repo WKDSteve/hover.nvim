@@ -165,7 +165,7 @@ end
 ---
 --- Four times a second. Drift between `uv.hrtime` and a sound card over a
 --- quarter of a second is well under a millisecond -- far below one frame at
---- 12 fps -- while the round trips this saves are the whole point.
+--- 12 fps -- while the round trips this saves are the point.
 local SYNC_INTERVAL_NS = 250 * 1e6
 
 ---@internal

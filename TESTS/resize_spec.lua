@@ -314,7 +314,7 @@ describe("hover.resize", function()
     )
   end)
 
-  it("resizes a text hover too, which is the whole point of the rename", function()
+  it("resizes a text hover too, which is the point of the rename", function()
     -- A file preview is capped by `max_lines`, so a bigger box means more
     -- lines -- *more*, not larger, and that is the correct answer for text.
     -- Until the rename this was refused on purpose, and `present` clamped it

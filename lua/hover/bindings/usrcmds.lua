@@ -515,7 +515,7 @@ function M.routes()
       -- Its own route, not a switch: the switches drop what the session holds
       -- (`hover.cache` and the last answer), and a page kept on disk has to
       -- outlive exactly that -- otherwise `:Hover links web off` / `on` would
-      -- throw away the cache it is the whole point to keep.
+      -- throw away the cache it is the point to keep.
       desc = "The pages kept on disk for links.cache: how many, or delete them",
       args = {
         {
