@@ -612,7 +612,7 @@ function M.check()
   health.start("hover.nvim")
 
   if not check_lib() then
-    -- Nothing below can be answered honestly without it, and a cascade of
+    -- Nothing below can be answered without it, and a cascade of
     -- follow-on errors would bury the one that matters.
     return
   end

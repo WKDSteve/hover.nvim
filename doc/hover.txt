@@ -339,7 +339,7 @@ RESIZE, NOT ZOOM. One step multiplies the box the previewer is given --
 `max_width` and `max_lines` -- by 1.25, and nothing else. For a picture that
 is magnification: the same picture drawn into a larger cell area. For text it
 is not, because the font size belongs to the terminal emulator: a bigger box
-shows MORE lines rather than larger ones. One operation, two honest answers,
+shows MORE lines rather than larger ones. One operation, two accurate answers,
 and only one of them is zoom. A real zoom -- a cropped detail that can be
 moved around -- is a different feature and is built; see |hover-zoom|.
 

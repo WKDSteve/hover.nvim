@@ -585,7 +585,7 @@ describe("hover.registry position previews", function()
         positions = {
           -- The wrong types are the point of the test: the registry
           -- promising to decline them is what is under test, so the
-          -- suppression is the honest answer rather than a workaround
+          -- suppression is the correct answer rather than a workaround
           -- (`LLS-40`).
           function()
             ---@diagnostic disable-next-line: return-type-mismatch
@@ -1431,7 +1431,7 @@ end)
 -- The mechanism was always public -- `registry.register` is a module like any
 -- other, and works the same from an `init.lua` -- but it was only ever
 -- *described* to plugin authors, and `setup` took nothing but settings. So
--- the honest answer to "can I add one hover myself" was "write a plugin",
+-- the correct answer to "can I add one hover myself" was "write a plugin",
 -- which is a far larger sentence than the work.
 --
 -- `contribute` is the same door entered from the setup table. Three things

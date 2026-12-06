@@ -278,7 +278,7 @@ local function status_line()
   -- answer to the question the clock already answers.
   --
   -- Without a duration there is no film to measure, and the window is the only
-  -- thing left to report — which is honest there, since nothing else on the
+  -- thing left to report — which is accurate there, since nothing else on the
   -- row claims a total either.
   local width = math.max(8, state.cols - 28)
   local fraction
@@ -566,7 +566,7 @@ local function scrub_to(target)
 
   if not state.request then
     -- Nothing can be decoded (no resolvable offset), so the window on screen
-    -- is all there is. mpv has still been seeked, which is the honest half of
+    -- is all there is. mpv has still been seeked, which is the correct half of
     -- the answer, and the clock is left telling the truth about the picture.
     return
   end
@@ -627,7 +627,7 @@ end
 ---
 --- mpv is seeked to match. It is always paused by the time this runs
 --- (`hover.play_step` pauses first), so this only keeps mpv's own position
---- honest for whenever play resumes; it does not itself start or stop
+--- accurate for whenever play resumes; it does not itself start or stop
 --- anything.
 ---@param seconds number
 ---@return nil

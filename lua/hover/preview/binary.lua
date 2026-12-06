@@ -1,5 +1,5 @@
 ---@module 'hover.preview.binary'
----@brief The honest answer for a file whose bytes are not text.
+---@brief The correct answer for a file whose bytes are not text.
 ---@description
 --- **The symptom this exists for.** Hovering a `.docx` opened a float full of
 --- mojibake — the first twenty lines of a ZIP container, with the document's

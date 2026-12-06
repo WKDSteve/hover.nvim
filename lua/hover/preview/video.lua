@@ -129,7 +129,7 @@ end
 ---
 --- `more` drives the reader's "next" key. Saying yes forever means the key
 --- eventually renders nothing and reports a failure; saying no too early takes
---- away the end of the file. Without a duration the honest answer is yes — the
+--- away the end of the file. Without a duration the correct answer is yes — the
 --- step that finds nothing will say so, which is better than refusing to try.
 ---@param offset number|string
 ---@param duration number|nil
@@ -496,7 +496,7 @@ function M.preview(target, opts, on_result)
       )
     end
     -- Nothing to play with (no media.nvim, no ImageMagick, no mpv): fall
-    -- through to the still, which is the honest answer and already on screen.
+    -- through to the still, which is the correct answer and already on screen.
   end
 
   local page = math.max(1, math.floor(opts.page or 1))

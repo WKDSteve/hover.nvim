@@ -305,7 +305,7 @@ describe("the prefetch hint for the next step", function()
   end)
 
   it("still steps a file that reports no duration", function()
-    -- Without a duration there is no telling where the end is, so the honest
+    -- Without a duration there is no telling where the end is, so the correct
     -- answer is to keep offering — the same rule the reader's next key
     -- follows. The step falls back to seconds because a percentage of an
     -- unknown duration is not a number.
@@ -624,7 +624,7 @@ describe("playing in a window rather than the float", function()
     package.loaded["media"] = saved_media
     package.loaded["lib.nvim.image_preview"] = saved_ip
 
-    assert.is_nil(content.play_window, "no mpv, no window -- the still is the honest answer")
+    assert.is_nil(content.play_window, "no mpv, no window -- the still is the correct answer")
   end)
 end)
 

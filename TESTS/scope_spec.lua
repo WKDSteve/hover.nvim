@@ -264,7 +264,7 @@ describe("hover.scope", function()
 
     it("ignores malformed entries instead of failing", function()
       -- The wrong types are what is under test: the reader promising to skip
-      -- them is the behaviour, so the suppression is the honest answer
+      -- them is the behaviour, so the suppression is the correct answer
       -- rather than a workaround (`LLS-40`).
       ---@diagnostic disable-next-line: assign-type-mismatch
       config.setup({ paths = { scope = { code = { 42, "", false, "zeta" } } } })

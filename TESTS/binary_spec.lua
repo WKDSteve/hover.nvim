@@ -2,7 +2,7 @@
 -- The test body is the guard; see the note in TESTS/bare_path_spec.lua
 -- (`LLS-42`).
 
--- TESTS/binary_spec.lua -- the honest answer for a file whose bytes are not
+-- TESTS/binary_spec.lua -- the correct answer for a file whose bytes are not
 -- text, and the byte test that decides it.
 --
 -- This module exists because of a real symptom (a `.docx` shown as mojibake

@@ -13,7 +13,7 @@
 -- `require`, per this campaign's convention (a `require()` dependency binds
 -- to an upvalue at load time; patching a table field afterward does
 -- nothing) -- neither is installed in this test environment anyway, which is
--- itself part of what several cases here exercise honestly.
+-- itself part of what several cases here exercise.
 
 local office = require("hover.preview.office")
 
@@ -155,7 +155,7 @@ describe("hover.preview.office.preview", function()
   it("says pdfport.nvim is not installed when it genuinely is not on this rtp", function()
     -- Not stubbed at all in this case -- pdfport is not one of this test
     -- environment's dependencies, so `pcall(require, "pdfport")` fails on
-    -- its own, honestly.
+    -- its own.
     local path = write_doc(root, "report.docx")
     local target = { type = "office", raw = path, path = path, ext = "docx", size = 1 }
 

@@ -646,7 +646,7 @@ end
 local BUILDERS = {}
 
 -- No plugin claimed in-page anchors: nothing here can resolve a heading,
--- so there is nothing honest to show.
+-- so there is nothing accurate to show.
 BUILDERS.anchor = function(_, _, _, emit)
   emit(nil)
 end
@@ -1790,7 +1790,7 @@ end
 --- routing rather than opening directly: it knows the difference between a
 --- path that wants a file manager, a URL that wants a browser, and the
 --- handler the user configured for either. Without it, `vim.ui.open` is the
---- honest fallback -- the OS decides, which is right for a URL and adequate
+--- accurate fallback -- the OS decides, which is right for a URL and adequate
 --- for a file.
 ---
 --- **Not for every target.** A `missing` target has nothing to open, and a
@@ -2051,7 +2051,7 @@ function M.scroll(delta)
 
   -- A position preview has no target to re-render at a new offset: its
   -- content is whatever the registering plugin produced for this place, once.
-  -- Declining is the honest answer -- and `keys.borrow` only binds the scroll
+  -- Declining is the correct answer -- and `keys.borrow` only binds the scroll
   -- keys for content that declares `scroll`, so reaching here at all means
   -- such content was produced and the key was pressed anyway.
   local target = _open.target
@@ -2125,7 +2125,7 @@ end
 --- ask for a bigger box and the picture is drawn larger. For text they come
 --- apart -- a bigger box shows *more lines*, not larger ones, because the font
 --- size belongs to the terminal emulator and Neovim cannot change it. One
---- operation, two honest answers, and only one of them is magnification. A
+--- operation, two accurate answers, and only one of them is magnification. A
 --- real zoom means cropping the source and moving the crop around, which is
 --- `M.zoom` below rather than this function; see `docs/FEATURES/ZOOM.md`.
 ---
@@ -2574,7 +2574,7 @@ function M.nav(dx, dy)
   end
   if (open.zoom or 0) <= 0 then
     -- The whole picture is on screen; there is nothing outside the view to
-    -- move towards. Declining is honest, and the keys are not bound in that
+    -- move towards. Declining is accurate, and the keys are not bound in that
     -- state anyway.
     return false
   end
@@ -2614,7 +2614,7 @@ end
 --- every picture, every PDF page and every office document, which is why this
 --- applies to all of them rather than to pages.
 ---
---- **Two honest answers, the same pair `resize` gives.** A picture or a page
+--- **Two accurate answers, the same pair `resize` gives.** A picture or a page
 --- is drawn larger; a text preview shows *more lines*, because the font size
 --- belongs to the terminal emulator. Twenty lines becomes fifty, which is
 --- most of a screenful of the file being pointed at.

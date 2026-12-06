@@ -31,7 +31,7 @@
 --- **Why both are ordered.** Several sources can match the same cursor
 --- position -- a markdown link and a bare path both exist on `[a](./b.png)`
 --- -- so "first match wins" needs an order, and registration order is the
---- only one a library can honestly offer.
+--- only one a library can offer.
 ---
 --- Previews were once one per type, a second registration replacing the
 --- first. That held until two plugins wanted the same type for different
@@ -449,7 +449,7 @@ end
 --- Registered, **not** answering: finding out how many would answer means
 --- asking all of them, and this is read on every hover that opens. It exists
 --- for one decision -- whether to borrow a key for stepping between answers --
---- and for that "could there be a second one at all" is the honest question.
+--- and for that "could there be a second one at all" is the correct question.
 --- A key bound where nothing further answers costs one press and a message; a
 --- contribution called on every trigger costs what `on_request` was built to
 --- stop.

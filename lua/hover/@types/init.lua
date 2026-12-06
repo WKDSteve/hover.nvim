@@ -115,7 +115,7 @@
 ---@field enabled? boolean # Default false. `:Hover links web fetch pdf`.
 ---@field max_bytes? integer # Ceiling for the document download. Default 25000000 — a different question from the fetch's 2 MB, which bounds what a hover reads of a *page*. A PDF over this reports its size rather than arriving truncated: half a PDF is a file that will not open.
 ---@field timeout_ms? integer # How long the download may take. Default 30000.
----@field cache_days? integer # How long a downloaded document may survive between sessions. Default 7. Keyed by URL and declared length, which is the honest limit of what is available without an mtime.
+---@field cache_days? integer # How long a downloaded document may survive between sessions. Default 7. Keyed by URL and declared length, which is the limit of what is available without an mtime.
 
 --- A hovered link rendered by a headless browser and drawn into the float
 --- like any other picture.

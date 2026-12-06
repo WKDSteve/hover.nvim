@@ -28,7 +28,7 @@
 --- PDF is not a smaller PDF, it is a file that will not open.
 ---
 --- **The cache is keyed by URL and declared length**, which is weaker than the
---- path-and-mtime key `preview.office` uses and is the honest limit of what is
+--- path-and-mtime key `preview.office` uses and is the limit of what is
 --- available: a URL has no mtime this side of a request. A document replaced
 --- by one of a different size is fetched again; one replaced by an identically
 --- sized file is not.

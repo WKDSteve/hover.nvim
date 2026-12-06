@@ -352,7 +352,7 @@ return {
       -- at a document once looks at it again. Keyed by URL and the size the
       -- server declared -- a PDF that has been replaced with one of a
       -- different length is fetched again, and one replaced with an
-      -- identically sized file is not, which is the honest limit of what a
+      -- identically sized file is not, which is the limit of what a
       -- key without an mtime can promise.
       ---@type integer
       cache_days = 7,
@@ -680,7 +680,7 @@ return {
       --- falls to the system's own handler when none of them is on PATH. Set
       --- to `false` to always go through the system handler even with
       --- alignment on, e.g. because a preferred player is not in the (short,
-      --- honest) list `preview.external` knows. See its module doc for why a
+      --- accurate) list `preview.external` knows. See its module doc for why a
       --- classic player still goes through the same `try_centre_new_window`
       --- afterward -- avoiding fullscreen only makes that step able to do
       --- anything, it is not a replacement for it.
@@ -697,7 +697,7 @@ return {
       --- remembered fullscreen state -- the exact failure
       --- `system_player_prefer_classic` exists to avoid. With this `true`
       --- (the default), a name that misses on PATH is tried again against a
-      --- short, honest list of the install locations Windows actually puts it
+      --- short, accurate list of the install locations Windows actually puts it
       --- in (`%ProgramFiles%\VideoLAN\VLC\vlc.exe` and the `(x86)` twin) --
       --- the same fallback `preview.shot` already does for a browser. Set to
       --- `false` to search PATH only, e.g. because a `vlc.exe` sitting
@@ -847,7 +847,7 @@ return {
   --- The hover on screen, larger or smaller. One step multiplies the box the
   --- previewer is given -- `max_width` and `max_lines` -- by 1.25.
   ---
-  --- **Two honest answers to one operation.** A picture is drawn larger; a
+  --- **Two accurate answers to one operation.** A picture is drawn larger; a
   --- text preview shows *more lines*, because the font size belongs to the
   --- terminal emulator and Neovim cannot change it. That is why this is
   --- `resize` and not `zoom`: only one of the two is magnification, and a

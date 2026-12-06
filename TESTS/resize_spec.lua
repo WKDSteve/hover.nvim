@@ -316,7 +316,7 @@ describe("hover.resize", function()
 
   it("resizes a text hover too, which is the whole point of the rename", function()
     -- A file preview is capped by `max_lines`, so a bigger box means more
-    -- lines -- *more*, not larger, and that is the honest answer for text.
+    -- lines -- *more*, not larger, and that is the correct answer for text.
     -- Until the rename this was refused on purpose, and `present` clamped it
     -- back to the configured `max_lines` even if it had not been.
     local long = {}
@@ -366,7 +366,7 @@ describe("hover.resize", function()
     -- The one float this cannot resize. A position preview is finished
     -- content from another plugin and `_open` holds an id rather than a
     -- target, so there is nothing to ask again at a larger size. Declining is
-    -- the honest answer; putting the question back to the registry is a
+    -- the correct answer; putting the question back to the registry is a
     -- different change.
     registry.register("a-position", {
       positions = {

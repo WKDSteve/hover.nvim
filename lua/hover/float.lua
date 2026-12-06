@@ -584,8 +584,8 @@ function M.open(lines, opts)
       anchor_col = sp_col - 1
     else
       -- Fall back to the window's own origin rather than to cursor-relative
-      -- positioning: a slightly misplaced float still reports honestly, and
-      -- an honest origin is what the image needs.
+      -- positioning: a slightly misplaced float still reports, and
+      -- an explicit origin is what the image needs.
       local wp = api.nvim_win_get_position(cur_win)
       anchor_row, anchor_col = wp[1] + 1, wp[2]
     end

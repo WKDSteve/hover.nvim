@@ -269,7 +269,7 @@ end
 --- care: `TESTS/switches_spec.lua` reads the union out of `@types/init.lua`
 --- and compares, the same way `docs_spec` already reads it to check the
 --- vimdoc. The union cannot be read at runtime -- it is a LuaLS annotation,
---- not data -- so binding the copy with an assertion is the honest option.
+--- not data -- so binding the copy with an assertion is the correct option.
 M.TYPES = {
   "anchor",
   "directory",

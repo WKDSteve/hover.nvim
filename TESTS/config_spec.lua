@@ -132,7 +132,7 @@ describe("hover.config", function()
       -- `ERR-22`: one bad value must not take the whole configuration with
       -- it. `:checkhealth hover` is where it becomes visible.
       -- The invalid value is the point of the test, so the narrowed enum
-      -- rejecting it is correct and the suppression is the honest answer
+      -- rejecting it is correct and the suppression is the correct answer
       -- rather than a workaround (`LLS-40`).
       ---@diagnostic disable-next-line: assign-type-mismatch
       config.setup({ mode = "sideways", max_lines = 7 })

@@ -10,7 +10,7 @@
 --- platform — which is what the hover used to do, and it showed mojibake with
 --- the document's name in the border.
 ---
---- **The two honest answers, and why both exist.**
+--- **The two accurate answers, and why both exist.**
 ---
 ---  * **A badge** (default): "◆ Word document · DOCX · 24 KB", and no
 ---    pretence of a preview. Costs nothing, needs nothing installed, and is
