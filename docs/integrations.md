@@ -32,7 +32,7 @@ A `sources` or `positions` entry may also be a table —
 explicit request. That is for a contribution whose answer costs a process
 start; see [api.md](api.md#when-your-answer-is-expensive).
 
-Door 1 is the better shape; door 2 is the honest one. A *capability* can be
+Door 1 is the better shape; door 2 is the accurate one. A *capability* can be
 registered: "here is a function that previews an anchor" says everything the
 framework needs to know. A *renderer* cannot, because the hover has to
 negotiate with it — measure a picture, subtract the drawing inset, hand back a
@@ -386,7 +386,7 @@ is a second source, and it drifted the moment insights.nvim arrived.)
 
 **Two of the six are `on_request`, and they are the expensive ones** — a
 container engine to wake, a network round trip to make. That flag is what let
-either of them be built honestly: without it both would run on the automatic
+either of them be built properly: without it both would run on the automatic
 trigger, which fires after every keystroke followed by quiet.
 
 sandbox.nvim was waiting on a second one. Its answer costs an engine start,

@@ -53,7 +53,7 @@ it catches the missing hard dependency, the mode set in a forgotten spec, the em
 `auto_hover`, the contribution that never registered. See [health.md](health.md).
 
 The order matters. `:Hover why` on a position where nothing was ever going to hover tells
-you the truth and not much else.
+you only that.
 
 ## Four operations on a float, and they answer four questions
 

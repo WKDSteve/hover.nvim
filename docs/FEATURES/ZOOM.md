@@ -52,7 +52,7 @@ feels answered. That single number produced three decisions:
    machinery from: 258 ms against 1150 ms.
 3. **The ceiling is capped rather than discovered.** This is the exact opposite
    of [resize](RESIZE.md), where only the terminal knows where the room ends
-   and the only honest way to find it is to step into it. Here the limit is the
+   and the only reliable way to find it is to step into it. Here the limit is the
    source's own pixels, and arithmetic answers it — spending a 258 ms `magick`
    run to discover there was no more detail would be paying the full price for
    a refusal.
@@ -102,7 +102,7 @@ living in this plugin's own cache, rendered once at one DPI. Cropping *that*
 magnifies a bitmap already as detailed as it will ever be: bigger, no sharper,
 which is the one thing a zoom is for.
 
-The honest answer is a second render at a higher DPI, and it was parked here
+The correct answer is a second render at a higher DPI, and it was parked here
 with a price on it: **3.3 s a step**, against 258 ms for a crop. That number
 is why this sat on the roadmap as a decision rather than a ticket.
 

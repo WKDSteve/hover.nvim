@@ -26,7 +26,7 @@ design. [docs/README.md](../README.md) indexes all of it.
 - **[CONTRIBUTIONS.md](CONTRIBUTIONS.md)** — the registry: what another plugin
   or your own config can add, what `on_request` is for, and the bug that only a
   live wiring could find.
-- **[RESIZE.md](RESIZE.md)** — one operation with two honest answers, why it is
+- **[RESIZE.md](RESIZE.md)** — one operation with two answers, why it is
   called resize rather than zoom, why `+` and `-` are bound over a picture but
   the wheel is bound everywhere, and why the ceiling is found by stepping into
   it rather than carried as a number.

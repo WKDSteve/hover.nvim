@@ -47,7 +47,7 @@ cost `on_request` exists to avoid.
 Sources are ordered and previews are not, and that asymmetry is not an
 oversight: several sources can match one cursor position (a markdown link and a
 bare path both exist on `[a](./b.png)`), so "first match wins" needs an order,
-and registration order is the only one a library can honestly offer. A preview
+and registration order is the only one a library can reliably offer. A preview
 answers for exactly one type, so a second registration for that type is a
 replacement rather than a competitor.
 

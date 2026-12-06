@@ -71,7 +71,7 @@ clearing their flag, so turning it back on restores what you had.
 | `links.pdf.enabled` | `false` | Show a link that answers `application/pdf` as its first page, straight into the pdfport/`pdftoppm` pipeline a local PDF uses — paging and the sharp zoom included. Implies `links.fetch`, and that implication is a *mechanism*: the content type identifies it, and only a fetch produces one. See [WEBPDF.md](FEATURES/WEBPDF.md). |
 | `links.pdf.max_bytes` | `25000000` | Ceiling for the document download — a different question from the fetch's 2 MB, which bounds what a hover reads of a *page*. A PDF over this reports its size and names this option, rather than arriving truncated: half a PDF is not a smaller PDF, it is a file that will not open, and the error would read as a broken renderer. |
 | `links.pdf.timeout_ms` | `30000` | How long the download may take. |
-| `links.pdf.cache_days` | `7` | How long a downloaded document may survive between sessions. Keyed by URL and the length the server declared — the honest limit of what is available without an mtime: a replacement of exactly the same size is invisible to it. |
+| `links.pdf.cache_days` | `7` | How long a downloaded document may survive between sessions. Keyed by URL and the length the server declared — the limit of what is available without an mtime: a replacement of exactly the same size is invisible to it. |
 | `links.shot.enabled` | `false` | Render a hovered link in a headless browser and draw the page into the float, instead of previewing it as text. Implies `links.web` and deliberately **not** `links.fetch` — a fetch is one `curl` GET with a 2 MB cap and no JavaScript, a render *executes* the page and fetches every subresource it names. See [SHOT.md](FEATURES/SHOT.md). |
 | `links.shot.eager` | `false` | Whether the **automatic trigger** may start a browser, or only `:Hover show`. A second switch because the two questions have different answers: fifty links scrolled past is fifty browser starts, and `auto_hover.url` cannot say it — the text preview and the screenshot are the same target type. |
 | `links.shot.timeout_ms` | `20000` | How long one render may take. Measured 2026-09-04: a browser start alone is ~0.7 s, and a real documentation page took 3.9–19.6 s — the same URL, at both ends. |
@@ -196,7 +196,7 @@ in practice** (VLC, opened via the system's own file association, in its
 remembered fullscreen state): a window covering the whole monitor either
 ignores the move outright or is indistinguishable from "aligned" either way.
 `video.experimental.system_player_prefer_classic` (default `true`, only consulted when
-`system_player_align` is `true`) is the fix — try a short, honest list of
+`system_player_align` is `true`) is the fix — try a short list of
 known, scriptable players by name first (`vlc --no-fullscreen`, today), and
 only fall to the system's own handler when none of them is on PATH. Set to
 `false` to always go through the system handler even with alignment on.

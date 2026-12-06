@@ -64,7 +64,7 @@ local r = alpha / beta          -- silent  (an expression)
 ```
 
 **The rule is the reverse of what was originally proposed**, and that reversal
-is the whole point. "Only look inside comments and strings" presumes that prose
+is the point of this section. "Only look inside comments and strings" presumes that prose
 buffers have no parser to ask — but markdown, gitcommit and rst do have one, so
 the naive version would have switched the feature off in exactly the buffers it
 is most useful in. The question asked instead is whether the position is

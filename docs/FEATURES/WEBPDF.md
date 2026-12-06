@@ -86,7 +86,7 @@ and [rendered pages](SHOT.md) are.
 `preview/office.lua` keys its converted PDFs by path **and mtime**, so an edited
 document converts again. A URL has no mtime this side of a request, so the key
 here is the URL plus **the length the server declared**. That is weaker and it
-is the honest limit of what a response offers for free: a document replaced by
+is the limit of what a response offers on its own: a document replaced by
 one of a different size is fetched again, and one replaced by an identically
 sized file is not.
 
@@ -122,4 +122,4 @@ docs.example.com
 /reports/annual.pdf
 ```
 
-Which is honest, and was the whole preview until this existed.
+Which is correct, and was the whole preview until this existed.

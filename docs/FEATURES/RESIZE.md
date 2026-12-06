@@ -6,7 +6,7 @@ everywhere. For *how* to use it, see
 [BINDINGS.md](../BINDINGS.md) and [commands.md](../commands.md); this page is the reasoning
 underneath.
 
-## One operation, two honest answers
+## One operation, two answers
 
 A step multiplies the box the previewer is given — `max_width` and `max_lines`
 — by 1.25. That is the whole mechanism. Everything downstream happens exactly
@@ -83,7 +83,7 @@ a text one does not.
 **The wheel replaces the content condition with a position one.** A wheel
 *points*, so `<M-ScrollWheelUp>` acts on what it is aimed at: the step happens
 only while the pointer is over the float. Pointing elsewhere does nothing,
-which is the honest answer rather than a missing one — the chord means nothing
+which is a deliberate answer rather than a missing one — the chord means nothing
 else while a float is up.
 
 Two measurements shaped that gate, both against a real Neovim:

@@ -34,7 +34,7 @@ know about the resize level.
 
 ## What that gets you, per preview type
 
-The same pair of honest answers resize gives, because it is the same
+The same pair of answers resize gives, because it is the same
 mechanism:
 
 - **a picture, a PDF page, an office page** — drawn larger, at the size the

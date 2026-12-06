@@ -185,7 +185,7 @@ own** — on the same monitor `preview.monitor` found for the mpv tier, not
 always the primary one. There is no `--geometry` to pass a system player the way
 `media.core.player` passes mpv one, so the only way left is to watch for the
 window that appears right after the hand-off and move it. `preview.
-align_win` does this on all three platforms, and is honest that it can fail
+align_win` does this on all three platforms, and states that it can fail
 silently on each:
 
 - **Windows** moves a classic, restored window (VLC, MPC-HC) with
@@ -212,7 +212,7 @@ was its last remembered state — the system's own file association gives no
 way to ask about that, let alone override it. `video.experimental.
 system_player_prefer_classic` (default `true`, only consulted when this
 setting is also `true`) is the fix: `preview.external` tries a short,
-honest list of known, scriptable players by name first — `vlc
+list of known, scriptable players by name first — `vlc
 --no-fullscreen`, today — and only falls to the system's own handler when
 none of them is on PATH. A player found this way still goes through the
 same `try_centre_new_window` afterward; avoiding fullscreen is what makes
