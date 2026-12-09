@@ -1040,10 +1040,10 @@ built-in preview runs instead.
 
                                                           *hover-preview-chain*
 Several plugins may register a preview for the same type (testing.nvim and
-casedesk.nvim both preview some `file`s). They form a chain: asked in
-registration order, the first that answers wins, nil (or an error) hands the
-target to the next, the built-in preview answers last. A preview should
-therefore decline every target that is not its own. To go first regardless
+a plugin that manages case folders both preview some `file`s). They form a
+chain: asked in registration order, the first that answers wins, nil (or an
+error) hands the target to the next, the built-in preview answers last. A
+preview should therefore decline every target that is not its own. To go first regardless
 of registration order, give the entry a priority (higher first, default 0):
 >lua
     previews = { file = { fn = my_preview, priority = 10 } }
