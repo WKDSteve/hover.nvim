@@ -21,11 +21,18 @@ return {
       _G.browsers = function()
         return require("testing.fake_programs").read(vim.env.TESTING_FAKES, "chromium")
       end
-      -- The first command line as one string, `=` and `,` read as separators: the Windows stand-in (a .cmd file)
-      -- splits an argument there (testing.nvim/fake-programs-der-windows-stand-in-zerlegt-argumente-am), so
-      -- `--headless=new` arrives as two words there and as one elsewhere. Backslashes become slashes.
-      _G.argline = function()
-        return (" " .. table.concat(_G.browsers()[1].argv, " ") .. " "):gsub("[=,]", " "):gsub("\\", "/")
+      -- The arguments of the first browser start, one entry each as the browser got them; `_G.shot_arg` is its
+      -- `--screenshot=<file>` argument with backslashes read as slashes (a Windows path).
+      _G.argv = function()
+        return _G.browsers()[1].argv
+      end
+      _G.shot_arg = function()
+        for _, arg in ipairs(_G.argv()) do
+          if vim.startswith(arg, "--screenshot=") then
+            return (arg:gsub("\\", "/"))
+          end
+        end
+        return ""
       end]],
       note = "hover with page shots on and a browser named outright; the browser a recording stand-in",
     },
@@ -43,11 +50,15 @@ return {
       note = "for the link under the cursor",
     },
     {
-      expect = [[_G.has(_G.argline(), " --headless new ")]],
-      note = "headless",
+      expect = [[_G.eq(vim.tbl_contains(_G.argv(), "--headless=new"), true)]],
+      note = "headless, one argument",
     },
     {
-      expect = [[_G.argline():find(" --screenshot [^ ]*hover.nvim/shots/example.test%-[0-9a-f]+%.png ") ~= nil]],
+      expect = [[_G.eq(vim.tbl_contains(_G.argv(), "--window-size=1280,900"), true)]],
+      note = "with the window size, one argument",
+    },
+    {
+      expect = [[_G.eq(_G.shot_arg():find("^--screenshot=[^ ]*hover.nvim/shots/example.test%-[0-9a-f]+%.png$") ~= nil, true)]],
       note = "with a screenshot file in hover's cache",
     },
     {
