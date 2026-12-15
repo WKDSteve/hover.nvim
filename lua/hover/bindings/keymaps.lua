@@ -63,6 +63,16 @@ function M.release()
     if k.saved then
       pcall(vim.fn.mapset, "n", false, k.saved)
     end
+    if k.buf and vim.api.nvim_buf_is_valid(k.buf) then
+      pcall(vim.keymap.del, "n", k.lhs, { buffer = k.buf })
+      local saved = k.buf_saved
+      if saved then
+        -- `mapset` puts a buffer-local dict back into the *current* buffer, which by now may be another one.
+        vim.api.nvim_buf_call(k.buf, function()
+          pcall(vim.fn.mapset, "n", false, saved)
+        end)
+      end
+    end
   end
   _held = {}
 end
@@ -91,6 +101,23 @@ local function take(seen, lhs, rhs, desc)
   ---@type table|nil
   local saved = (type(raw) == "table" and raw.lhs ~= nil) and raw or nil
 
+  -- A buffer-local mapping of the same key wins over any global one: `gO` is the outline in a Markdown, help or
+  -- man buffer (set by Neovim's own ftplugin). Such a key is covered buffer-locally too, on this buffer only and
+  -- for as long as the float is up -- moving to another buffer dismisses the hover, which releases it. `maparg`
+  -- answers with the buffer-local mapping first, so the global one it hides is looked up by its raw lhs.
+  local buf, buf_saved = nil, nil
+  if saved and saved.buffer == 1 then
+    buf, buf_saved = vim.api.nvim_get_current_buf(), saved
+    saved = nil
+    for _, m in ipairs(vim.api.nvim_get_keymap("n")) do
+      -- `nvim_get_keymap` gives the same dict shape as `maparg(..., true)`, so it goes back through `mapset`
+      if m.lhsraw == buf_saved.lhsraw then
+        saved = m
+        break
+      end
+    end
+  end
+
   -- Inside an entered float (`:Hover focus`) the borrowed keys are the reader's again: they are global
   -- mappings, so without this `j`, `y` or `q` would keep acting on the hover instead of in the float.
   local function wrapped(...)
@@ -103,9 +130,16 @@ local function take(seen, lhs, rhs, desc)
   end
 
   local ok = pcall(vim.keymap.set, "n", lhs, wrapped, { desc = desc, nowait = true, silent = true })
-  if ok then
-    _held[#_held + 1] = { lhs = lhs, saved = saved }
+  if not ok then
+    return
   end
+  if buf then
+    local opts = { buffer = buf, desc = desc, nowait = true, silent = true }
+    if not pcall(vim.keymap.set, "n", lhs, wrapped, opts) then
+      buf, buf_saved = nil, nil
+    end
+  end
+  _held[#_held + 1] = { lhs = lhs, saved = saved, buf = buf, buf_saved = buf_saved }
 end
 
 ---@internal

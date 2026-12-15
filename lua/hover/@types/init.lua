@@ -278,7 +278,9 @@
 --- returned by the same mechanism, and differ only in when they are bound.
 ---@class Hover.BoundKey
 ---@field lhs string
----@field saved? table # `maparg(..., true)` dict of the mapping that was there, restored on unbind.
+---@field saved? table # `maparg(..., true)` dict of the global mapping that was there, restored on unbind.
+---@field buf? integer # The buffer whose own (buffer-local) mapping of `lhs` was covered for the float's lifetime.
+---@field buf_saved? table # `maparg(..., true)` dict of that buffer-local mapping, restored on unbind.
 
 --- What the currently open hover is showing, so it can be re-rendered at a
 --- different position without re-resolving the cursor. Cleared on close.

@@ -68,4 +68,68 @@ describe("hover.ocr on a real float", function()
     local after = vim.fn.maparg("gO", "n", false, true)
     assert.are_not.equal("hover: read the text of the picture this hover shows", after.desc)
   end)
+
+  -- Neovim's Markdown, help and man ftplugins set `gO` buffer-locally (the outline), and a buffer-local mapping
+  -- beats the global one the hover borrows.
+  it(
+    "covers a buffer-local gO for the float's lifetime and gives it back, the global one too",
+    function()
+      local outline = 0
+      vim.keymap.set("n", "gO", function()
+        outline = outline + 1
+      end, { buffer = buf, desc = "outline (buffer-local)" })
+      vim.keymap.set("n", "gO", "<Nop>", { desc = "user global gO" })
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "see ./two.txt here" })
+      vim.api.nvim_win_set_cursor(win, { 1, 5 })
+      assert.is_true(hover.show({ force = true }))
+
+      local m = vim.fn.maparg("gO", "n", false, true)
+      assert.same(
+        "hover: read the text of the picture this hover shows",
+        m.desc,
+        "the buffer-local key still wins"
+      )
+      assert.same(1, m.buffer)
+      vim.api.nvim_feedkeys("gO", "x", false)
+      assert.same(0, outline, "gO reached the outline instead of the hover")
+
+      hover.hide()
+      local after = vim.fn.maparg("gO", "n", false, true)
+      assert.same("outline (buffer-local)", after.desc, "the buffer-local gO is back")
+      vim.api.nvim_feedkeys("gO", "x", false)
+      assert.same(1, outline)
+      local global
+      for _, g in ipairs(vim.api.nvim_get_keymap("n")) do
+        if g.lhs == "gO" then
+          global = g
+        end
+      end
+      assert.is_not_nil(global, "the user's global gO is gone")
+      assert.same("user global gO", global.desc)
+      pcall(vim.keymap.del, "n", "gO")
+    end
+  )
+
+  it(
+    "puts a buffer-local gO back into its own buffer when another one is current at release",
+    function()
+      vim.keymap.set("n", "gO", "<Nop>", { buffer = buf, desc = "outline (buffer-local)" })
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "see ./two.txt here" })
+      vim.api.nvim_win_set_cursor(win, { 1, 5 })
+      assert.is_true(hover.show({ force = true }))
+      local other = vim.api.nvim_create_buf(true, true)
+      vim.api.nvim_win_set_buf(win, other)
+      keys.release()
+      assert.same(
+        {},
+        vim.api.nvim_buf_get_keymap(other, "n"),
+        "the outline leaked into another buffer"
+      )
+      local back = vim.api.nvim_buf_get_keymap(buf, "n")
+      assert.same(1, #back)
+      assert.same("outline (buffer-local)", back[1].desc)
+      vim.api.nvim_win_set_buf(win, buf)
+      pcall(vim.api.nvim_buf_delete, other, { force = true })
+    end
+  )
 end)

@@ -1,7 +1,7 @@
 -- Live check: `gO` on a picture hover with the real images.nvim and tesseract (task
 -- hover.nvim/go-auf-einem-bild-hover-mit-echtem-tesseract-abnehmen, hover.nvim@f87eeb8). A PNG with a line of text,
--- made by ImageMagick (no binary fixture), named in notes.txt (in a markdown buffer Neovim's own buffer-local `gO`,
--- the outline, wins over the borrowed key: task hover.nvim/go-in-markdown-puffern-verdeckt; there `:Hover ocr` reads): `gO` on its hover opens images.nvim's scratch split
+-- made by ImageMagick (no binary fixture), named in notes.txt and in notes.md (where Neovim's own buffer-local `gO`,
+-- the outline, is covered while the hover is up: task hover.nvim/go-in-markdown-puffern-verdeckt): `gO` on its hover opens images.nvim's scratch split
 -- `images://ocr/<name>` with the text tesseract read; zoomed in with `>`, `gO` reads the crop on screen. Without
 -- tesseract (images.ocr.available stubbed false) `gO` says so in one line, and on a text hover it says the hover shows
 -- no picture. Without images.nvim, ImageMagick or tesseract in the child the sheet is a reported skip (n/a). A PDF page
@@ -121,17 +121,26 @@ return {
     {
       lua = [[vim.cmd("wincmd t"); _G.open("notes.md", "see ./pic.png here"); vim.api.nvim_win_set_cursor(0, { 1, 6 })]],
     },
+    {
+      expect = [[vim.fn.maparg("gO", "n", false, true).buffer == 1]],
+      note = "markdown's own gO (the outline) is buffer-local here",
+    },
     { keys = ":Hover show<CR>", note = "the picture hover in a markdown buffer" },
     { wait = [[_G.float() ~= nil]] },
     { settle = 300 },
-    {
-      keys = ":Hover ocr<CR>",
-      note = "there the command reads it (gO is the outline of markdown)",
-    },
+    { keys = "gO", note = "gO reads the picture in a markdown buffer too" },
     {
       wait = [[_G.ocr_buf() ~= nil and _G.has(_G.text(_G.ocr_buf()), "4711")]],
       timeout = 30000,
-      note = ":Hover ocr opens the split with the text",
+      note = "gO opens the split with the text, not the outline",
+    },
+    {
+      lua = [[vim.api.nvim_buf_delete(_G.ocr_buf(), { force = true }); vim.cmd("wincmd t"); require("hover").hide()]],
+    },
+    {
+      expect = [[vim.fn.maparg("gO", "n", false, true).desc ~= "hover: read the text of the picture this hover shows"
+        and vim.fn.maparg("gO", "n", false, true).buffer == 1]],
+      note = "with the hover gone the outline gO is back",
     },
   },
   judge = {},
