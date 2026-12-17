@@ -54,6 +54,8 @@ return {
       "git",
       -- zoom_spec.lua: the crop check cuts a generated picture with the real ImageMagick (only with images.nvim).
       "magick",
+      -- hover.copy-real (`clipboard = "real"`): testing.sheet saves and restores the system clipboard with it
+      "powershell",
       -- external_spec.lua: the argv handed to the player is asserted (the spec stubs vim.system, vlc is never needed).
       "vlc",
       -- sheets_spec.lua: every test sheet (TESTS/sheets/) runs in a child editor.
