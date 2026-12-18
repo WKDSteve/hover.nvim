@@ -4,12 +4,13 @@
 -- the outline, is covered while the hover is up: task hover.nvim/go-in-markdown-puffern-verdeckt): `gO` on its hover opens images.nvim's scratch split
 -- `images://ocr/<name>` with the text tesseract read; zoomed in with `>`, `gO` reads the crop on screen. Without
 -- tesseract (images.ocr.available stubbed false) `gO` says so in one line, and on a text hover it says the hover shows
--- no picture. Without images.nvim, ImageMagick or tesseract in the child the sheet is a reported skip (n/a). A PDF page
--- stays by hand.
+-- no picture. A PDF page (made by ImageMagick, rendered by pdfport.nvim with pdftoppm) is read the same way. Without
+-- images.nvim, pdfport.nvim, ImageMagick, Ghostscript, pdftoppm or tesseract in the child the sheet is a reported skip
+-- (n/a).
 return {
   id = "hover.ocr",
   title = "hover.nvim: gO reads the text of the picture on screen with images.nvim and tesseract",
-  task = "hover.nvim/go-auf-einem-bild-hover-mit-echtem-tesseract-abnehmen",
+  task = "hover.nvim/abnahme-runde-hover-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 30, cols = 100 } },
   requires = {
@@ -18,6 +19,14 @@ return {
       reason = "images.nvim is not beside this repository",
     },
     { lua = [[require("images.ocr").available()]], reason = "no tesseract for images.nvim" },
+    {
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua").add_deps("pdfport.nvim")]],
+      reason = "pdfport.nvim is not beside this repository (the PDF page of the last steps)",
+    },
+    {
+      lua = [[vim.fn.executable("pdftoppm") == 1 and vim.fn.executable("gs") + vim.fn.executable("gswin64c") > 0]],
+      reason = "no pdftoppm or Ghostscript (a PDF page cannot be made or rendered)",
+    },
     {
       lua = [[require("hover.preview.media").can_zoom()]],
       reason = "no images.convert.crop or no ImageMagick (magick)",
@@ -142,7 +151,33 @@ return {
         and vim.fn.maparg("gO", "n", false, true).buffer == 1]],
       note = "with the hover gone the outline gO is back",
     },
+    {
+      lua = [[vim.cmd("wincmd t")
+      local said = vim.fn.system({ "magick", "-density", "100", "-size", "900x200", "xc:white", "-fill", "black",
+        "-pointsize", "72", "-annotate", "+30+130", "PDF PAGE 8150", _G.root .. "/page.pdf" })
+      assert(vim.v.shell_error == 0, "magick could not make the PDF: " .. said)
+      _G.open("pdfnotes.txt", "see ./page.pdf here")
+      vim.api.nvim_win_set_cursor(0, { 1, 6 })]],
+      note = "a one-page PDF with the line PDF PAGE 8150, pdfnotes.txt naming it, the cursor on the name",
+    },
+    { keys = ":Hover show<CR>", note = "the hover of the PDF page" },
+    { wait = [[_G.float() ~= nil]], timeout = 30000, note = "the float is up" },
+    { settle = 500 },
+    { keys = "gO", note = "read the rendered page" },
+    {
+      wait = [[_G.ocr_buf() ~= nil]],
+      timeout = 30000,
+      note = "images.nvim opens its scratch split",
+    },
+    {
+      wait = [[_G.has(_G.text(_G.ocr_buf()), "8150")]],
+      timeout = 30000,
+      note = "it holds the text tesseract read from the rendered PDF page",
+    },
+    {
+      lua = [[vim.api.nvim_buf_delete(_G.ocr_buf(), { force = true }); vim.cmd("wincmd t"); require("hover").hide()]],
+    },
   },
   judge = {},
-  manual = { "A PDF page in the hover: gO reads the rendered page" },
+  manual = {},
 }
