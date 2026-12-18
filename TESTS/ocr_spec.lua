@@ -132,4 +132,79 @@ describe("hover.ocr on a real float", function()
       pcall(vim.api.nvim_buf_delete, other, { force = true })
     end
   )
+
+  -- A hover that shows a picture file (here the rendered page of a PDF, made by a stand-in previewer): `hover.ocr`
+  -- hands exactly that file to images.nvim. `images` and `images.ocr` are stood in, so no tesseract is needed.
+  describe("with a picture on screen", function()
+    local saved, seen
+
+    local function open_pdf_hover()
+      registry.register("fake-pdf", {
+        previews = {
+          pdf = function(_, opts)
+            return {
+              lines = {},
+              canvas = {
+                cols = math.floor(opts.max_width / 2),
+                rows = math.floor(opts.max_lines / 2),
+              },
+              image_path = root .. "/page.png",
+            }
+          end,
+        },
+      })
+      vim.fn.writefile({ "%PDF-1.4" }, root .. "/doc.pdf")
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "see ./doc.pdf here" })
+      vim.api.nvim_win_set_cursor(win, { 1, 5 })
+      assert.is_true(hover.show({ force = true }), "no hover opened")
+    end
+
+    before_each(function()
+      saved = { images = package.loaded["images"], ocr = package.loaded["images.ocr"] }
+      seen = {}
+    end)
+
+    after_each(function()
+      package.loaded["images"] = saved.images
+      package.loaded["images.ocr"] = saved.ocr
+    end)
+
+    it("hands the picture file on screen to images.ocr", function()
+      package.loaded["images.ocr"] = {
+        available = function()
+          return true
+        end,
+      }
+      package.loaded["images"] = {
+        ocr = function(path)
+          seen[#seen + 1] = path
+          return true
+        end,
+      }
+      open_pdf_hover()
+      local ok, message = hover.ocr()
+      assert.is_true(ok, message)
+      assert.same({ root .. "/page.png" }, seen)
+      assert.same("reading page.png ...", message)
+    end)
+
+    it("does not start a read when tesseract is not there", function()
+      package.loaded["images.ocr"] = {
+        available = function()
+          return false
+        end,
+      }
+      package.loaded["images"] = {
+        ocr = function(path)
+          seen[#seen + 1] = path
+          return true
+        end,
+      }
+      open_pdf_hover()
+      local ok, message = hover.ocr()
+      assert.is_false(ok)
+      assert.same("OCR needs images.nvim and tesseract (see :checkhealth images)", message)
+      assert.same({}, seen)
+    end)
+  end)
 end)
