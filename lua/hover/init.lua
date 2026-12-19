@@ -1743,6 +1743,10 @@ function M.focus()
   if _open.canvas then
     return false, "a picture hover cannot be entered; try :Hover copy."
   end
+  if float.is_focused() then
+    -- Already inside: asking again must not start a second visit, whose "was pinned" would be the first visit's pin.
+    return true
+  end
   local was_pinned = _open.pinned == true
   M.pin(true)
   local open = _open

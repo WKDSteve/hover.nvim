@@ -138,6 +138,21 @@ describe("hover.focus", function()
     assert.is_true(hover.pinned(), "a pin set before the visit stays")
   end)
 
+  it(
+    "a second :Hover focus from inside the float does not leak the pin of the first visit",
+    function()
+      open_hover()
+      assert.is_true(hover.focus())
+      assert.is_true(hover.focus(), "entering again while inside is harmless")
+      vim.api.nvim_feedkeys("q", "x", false)
+      assert.same(win, vim.api.nvim_get_current_win())
+      assert.is_false(
+        hover.pinned(),
+        "the pin the visit took is gone, however often focus was asked for"
+      )
+    end
+  )
+
   it("lets ordinary keys work inside: yank puts the float's own text in the register", function()
     open_hover()
     hover.focus()
