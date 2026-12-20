@@ -204,6 +204,8 @@ toggles. >
                                          Visual selection and y work in
                                          it; q or <Esc> leave, the float
                                          stays until the next movement
+                                         (leaving it by mouse or
+                                         <C-w>w ends the visit too)
   :Hover zen [on|off|toggle]             the float on almost the whole
                                          editor, and back; pins by default
   :Hover resize [bigger|smaller]         the hover bigger or smaller;

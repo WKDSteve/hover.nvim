@@ -153,6 +153,46 @@ describe("hover.focus", function()
     end
   )
 
+  it(
+    "leaving the float by switching window ends the visit: dismissal back, visit pin gone, no window jump",
+    function()
+      open_hover()
+      hover.focus()
+      local fw = float.win()
+      vim.cmd("vsplit")
+      local other = vim.api.nvim_get_current_win()
+      -- the float is left without `q`: the reader was moved to another window (mouse click, <C-w>w)
+      vim.api.nvim_set_current_win(other)
+      assert.is_true(
+        vim.wait(500, function()
+          return dismiss_autocmds() > 0
+        end),
+        "WinLeave ends the visit"
+      )
+      assert.is_false(hover.pinned(), "the pin the visit took is gone")
+      assert.same(other, vim.api.nvim_get_current_win(), "the reader stays where they went")
+      assert.same(fw, float.win(), "the float stays")
+      assert.is_false(vim.api.nvim_win_get_config(fw).focusable)
+      assert.is_true(dismiss_autocmds() > 0, "the dismissal is back")
+      pcall(vim.api.nvim_win_close, other, true)
+    end
+  )
+
+  it("leaving the float by window switch keeps a pin the reader set themselves", function()
+    vim.cmd("vsplit")
+    local other = vim.api.nvim_get_current_win()
+    vim.api.nvim_set_current_win(win)
+    open_hover()
+    hover.pin(true)
+    hover.focus()
+    vim.api.nvim_set_current_win(other)
+    assert.is_true(vim.wait(500, function()
+      return dismiss_autocmds() > 0
+    end))
+    assert.is_true(hover.pinned(), "a pin set before the visit stays")
+    pcall(vim.api.nvim_win_close, other, true)
+  end)
+
   it("lets ordinary keys work inside: yank puts the float's own text in the register", function()
     open_hover()
     hover.focus()

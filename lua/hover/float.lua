@@ -250,6 +250,7 @@ function M.close(on_close)
     pcall(api.nvim_buf_delete, _buf, { force = true })
   end
   _win, _buf, _opts, _focus = nil, nil, nil, nil
+  pcall(api.nvim_del_augroup_by_name, "HoverFocusLeave")
   _pinned = false
 end
 
@@ -659,18 +660,33 @@ function M.focus(origin, on_leave)
     end, { buffer = _buf, nowait = true, silent = true, desc = "[hover] leave the hover" })
   end
   _focus = { origin = origin, on_leave = on_leave }
+  -- Leaving by mouse click or `<C-w>w` ends the visit like `q`, but stays where the reader went.
+  local leave_group = autocmd.group("HoverFocusLeave", true)
+  autocmd.create("WinLeave", function()
+    vim.schedule(function()
+      if _focus and api.nvim_get_current_win() ~= _win then
+        M.unfocus(true)
+      end
+    end)
+  end, {
+    group = leave_group,
+    buffer = _buf,
+    desc = "hover: end the focus visit when the reader leaves",
+  })
   pcall(api.nvim_set_current_win, _win)
   return true
 end
 
 --- Leave the float: back to the window the reader came from, the focus-only keys gone, the dismissal restored.
+---@param stay? boolean the reader already left on their own: do not switch windows
 ---@return boolean left false when the reader was not inside
-function M.unfocus()
+function M.unfocus(stay)
   local state = _focus
   if not state then
     return false
   end
   _focus = nil
+  pcall(api.nvim_del_augroup_by_name, "HoverFocusLeave")
   if safe_api.is_valid_buffer(_buf) then
     for _, lhs in ipairs({ "q", "<Esc>" }) do
       pcall(vim.keymap.del, "n", lhs, { buffer = _buf })
@@ -679,7 +695,7 @@ function M.unfocus()
   if M.is_open() then
     pcall(api.nvim_win_set_config, _win, { focusable = false })
   end
-  if safe_api.is_valid_window(state.origin) then
+  if not stay and safe_api.is_valid_window(state.origin) then
     pcall(api.nvim_set_current_win, state.origin)
   end
   if M.is_open() and _opts then
