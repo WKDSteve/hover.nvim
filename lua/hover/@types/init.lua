@@ -165,6 +165,8 @@
 
 ---@class Hover.OfficeConfig
 ---@field convert? boolean # Default false. `:Hover office on`.
+---@field timeout_ms? integer # How long the conversion may take. Default 60000 -- LibreOffice's first start is slow.
+---@field cache_days? integer # How long a converted PDF may survive between sessions. Default 7; 0 keeps nothing.
 
 ---@class Hover.VideoConfig
 ---@field at? number|string # Offset of the first still. Default "10%".
@@ -180,8 +182,6 @@
 ---@field fps? number # Stills per second in a played run. Default 12.
 ---@field run? integer # Stills one decoded window holds. Default 24 -- two seconds at 12 fps.
 ---@field run_width? integer # Pixel width of a run's stills before sampling. Default nil (sized from the canvas).
----@field timeout_ms? integer # How long the conversion may take. Default 60000 -- LibreOffice's first start is slow.
----@field cache_days? integer # How long a converted PDF may survive between sessions. Default 7; 0 keeps nothing.
 
 --- Experimental system-player window positioning. Both settings only do
 --- anything when `"window"` playback has fallen back to the system player
