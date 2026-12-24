@@ -2398,6 +2398,9 @@ local function rerender(open, target)
   return true
 end
 
+---@type table<string, true> The commits a fetch is running for, by identity of their target.
+local _fetching = {}
+
 --- Fetch the commit the open hover says is missing, from the remote of its
 --- repository, and show it. Bound to `git_keys.fetch` while there is such a
 --- hover; nothing else here asks a remote for a commit.
@@ -2409,17 +2412,29 @@ function M.git_fetch()
     return false
   end
   -- Once: the key stays bound until the answer is on screen.
-  open.git_fetch = nil
+  local id = identity(target)
+  if _fetching[id] then
+    return false
+  end
+  _fetching[id] = true
   local notify = require("hover.notify")
   notify.info(("fetching %s from origin …"):format(target.raw))
   require("hover.preview.git").fetch(target.commit, function(ok, err)
+    _fetching[id] = nil
+    -- A pause during the fetch triggers the hover again: another `_open`, for the same commit.
+    local now = _open
     if not ok then
-      open.git_fetch = true
       notify.warn(("%s was not fetched: %s"):format(target.raw, err or "git fetch failed"))
-    elseif open == _open and float.win() and not open.dismissed then
+    elseif
+      now
+      and now.target
+      and identity(now.target) == id
+      and float.win()
+      and not now.dismissed
+    then
       -- The reader asked for the answer, however the hover came up.
-      open.requested = true
-      rerender(open, target)
+      now.requested = true
+      rerender(now, now.target)
     else
       notify.info(("fetched for %s"):format(target.raw))
     end

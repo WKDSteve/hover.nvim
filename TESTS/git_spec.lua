@@ -170,12 +170,18 @@ describe("the commit hover", function()
         hover.show()
       end
       stays_silent()
-      assert.same({}, watch.calls)
+      -- in this case's own repository: what the case before still had running may come late
+      local function asked()
+        return vim.tbl_filter(function(cmd)
+          return table.concat(cmd, " "):find(root, 1, true) ~= nil
+        end, watch.calls)
+      end
+      assert.same({}, asked())
       -- a word with a digit is asked about, and is none
       open(a, "the facade1 of it", "facade1")
       hover.show()
       stays_silent()
-      assert.equals(1, #watch.calls)
+      assert.equals(1, #asked())
     end)
 
     it("opens for an id with the usual text around it", function()
@@ -444,6 +450,23 @@ describe("the commit hover", function()
       assert.equals(3, asked, "quitting waits until it has ended")
       assert.same({}, batch.running())
     end)
+
+    it(
+      "shows the commit though the hover was triggered again meanwhile, and fetches once",
+      function()
+        local tool = F.repo(root .. "/repos", "tool")
+        F.commit(tool, "made in the tool")
+        F.git(tool, "remote", "add", "origin", origin)
+        open(a, "see tool@" .. full, full)
+        hover.show()
+        shows("gF fetches from origin")
+        assert.is_true(hover.git_fetch())
+        hover.show()
+        assert.is_false(hover.git_fetch())
+        shows("made in the origin")
+        assert.equals(1, #ran("fetch"))
+      end
+    )
 
     it("asks for a whole id by itself", function()
       open(a, "see " .. full, full)
