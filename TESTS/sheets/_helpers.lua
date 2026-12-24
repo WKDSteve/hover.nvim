@@ -16,6 +16,16 @@ vim.o.hidden = true
 -- while hover itself was done (measured 2026-11-16: the only schedule besides the network stub's came from
 -- languagetree.lua `parse`). The highlights it draws are the same.
 vim.g._ts_force_sync_parsing = true
+-- Neovim 0.12 highlights Markdown with treesitter (`vim.treesitter.start()` in its ftplugin), 0.11 with the syntax file:
+-- other cells are coloured, whatever hover does. 0.11 starts treesitter too here, so one snapshot holds for both.
+if vim.fn.has("nvim-0.12") == 0 then
+  vim.api.nvim_create_autocmd("FileType", {
+    pattern = "markdown",
+    callback = function(ev)
+      vim.treesitter.start(ev.buf)
+    end,
+  })
+end
 
 ---A stand-in for lib.nvim.net.curl: `fetch_raw` answers from `answers[url]` (a table `{ status, status_text, headers,
 ---body }`, the shape the real one hands its callback) through vim.schedule, as the real one does from a process;
