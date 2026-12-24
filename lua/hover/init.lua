@@ -1787,6 +1787,92 @@ function M.hide_unless_pinned()
   M.hide()
 end
 
+--- Give `what` to open.nvim, or to the system without it. The float is closed when that worked.
+---@param target Hover.Target
+---@param what string  The path or address of `target`
+---@return boolean opened
+local function hand_over(target, what)
+  local ok_open, open = pcall(require, "open")
+  if ok_open and type(open.open) == "function" then
+    -- **A path asks for `default`, and never for the context-aware pick.**
+    -- `nil` there means "what does someone usually want for the thing under
+    -- the cursor", and open.nvim answers that with the *file manager*
+    -- (`default_target` -> `default_filemanager`). Which is a fine answer to
+    -- that question and the wrong one to this: the float is already showing
+    -- the file, so "open it" means what a double-click means -- an `.mp4` to
+    -- the registered player, not its folder revealed in Explorer. Reported
+    -- against a `.mp4` with VLC registered; it opened Explorer, and had done
+    -- so for every file type all along.
+    --
+    -- A URL keeps the pick, whose answer there is the browser handler -- and
+    -- that one can be pointed at a *named* browser, which the system default
+    -- cannot.
+    --
+    -- `path=` for a path so a filename that happens to spell one of
+    -- open.nvim's scope keywords ("cwd", "git") is still read as a path.
+    --
+    -- Asked for by name, so it is asked whether it is there: `handlers` is a
+    -- user's list, and open.nvim answers a handler it does not have with a
+    -- message and no action -- which `pcall` reports as success, so the float
+    -- would close over nothing. Falling back to the pick is the old behaviour,
+    -- and the old behaviour is at least an opened window.
+    -- A pinned target is a file standing in for a URL, and `what` is that URL:
+    -- it goes the way an unpinned one does, not through the `default` handler
+    -- as a `path=` (open.nvim expands `$VAR` in a path, and a query string is
+    -- not one).
+    local is_url = target.type == "url" or target.pinned ~= nil
+    local handler = nil
+    if not is_url then
+      local ok_registry, registry = pcall(require, "open.registry")
+      if ok_registry and vim.tbl_contains(registry.list_keys() or {}, "default") then
+        handler = "default"
+      end
+    end
+    local ok_call = pcall(open.open, handler, is_url and what or ("path=" .. what))
+    if ok_call then
+      M.hide()
+      return true
+    end
+  end
+
+  -- The system would run a program where it shows a document, and the link is only text in one.
+  local refused = require("lib.nvim.fs.open.is_program").link(what)
+  if refused then
+    require("hover.notify").warn(("not opened, the link %s: %s"):format(refused, what))
+    return false
+  end
+
+  if vim.fn.has("win32") == 1 or vim.fn.has("wsl") == 1 then
+    -- The default command of `vim.ui.open` reads the target as command text there. The target comes from a
+    -- document, so the handlers of other schemes are left out.
+    local opened, why = require("lib.nvim.cross.open_default")(
+      what,
+      { schemes = { "http", "https", "mailto", "file" } }
+    )
+    if opened then
+      M.hide()
+      return true
+    end
+    require("hover.notify").warn(("cannot open %s: %s"):format(what, why or "no opener"))
+    return false
+  end
+
+  if type(vim.ui.open) == "function" then
+    -- `vim.ui.open` reports failure by *returning* `nil, errmsg` rather than
+    -- raising, so `pcall`'s own success flag says nothing about whether it
+    -- opened anything (`LLS-31`). Its first return is the job object on
+    -- success, `nil` on failure -- that is the actual answer to check.
+    local ok_ui, handle = pcall(vim.ui.open, what)
+    if ok_ui and handle then
+      M.hide()
+      return true
+    end
+  end
+
+  require("hover.notify").warn("nothing here can open " .. what)
+  return false
+end
+
 --- Open what the float is showing.
 ---
 --- **A preview that shows a target and cannot open it is half an answer.**
@@ -1875,85 +1961,13 @@ function M.open()
     end
   end
 
-  local ok_open, open = pcall(require, "open")
-  if ok_open and type(open.open) == "function" then
-    -- **A path asks for `default`, and never for the context-aware pick.**
-    -- `nil` there means "what does someone usually want for the thing under
-    -- the cursor", and open.nvim answers that with the *file manager*
-    -- (`default_target` -> `default_filemanager`). Which is a fine answer to
-    -- that question and the wrong one to this: the float is already showing
-    -- the file, so "open it" means what a double-click means -- an `.mp4` to
-    -- the registered player, not its folder revealed in Explorer. Reported
-    -- against a `.mp4` with VLC registered; it opened Explorer, and had done
-    -- so for every file type all along.
-    --
-    -- A URL keeps the pick, whose answer there is the browser handler -- and
-    -- that one can be pointed at a *named* browser, which the system default
-    -- cannot.
-    --
-    -- `path=` for a path so a filename that happens to spell one of
-    -- open.nvim's scope keywords ("cwd", "git") is still read as a path.
-    --
-    -- Asked for by name, so it is asked whether it is there: `handlers` is a
-    -- user's list, and open.nvim answers a handler it does not have with a
-    -- message and no action -- which `pcall` reports as success, so the float
-    -- would close over nothing. Falling back to the pick is the old behaviour,
-    -- and the old behaviour is at least an opened window.
-    -- A pinned target is a file standing in for a URL, and `what` is that URL:
-    -- it goes the way an unpinned one does, not through the `default` handler
-    -- as a `path=` (open.nvim expands `$VAR` in a path, and a query string is
-    -- not one).
-    local is_url = target.type == "url" or target.pinned ~= nil
-    local handler = nil
-    if not is_url then
-      local ok_registry, registry = pcall(require, "open.registry")
-      if ok_registry and vim.tbl_contains(registry.list_keys() or {}, "default") then
-        handler = "default"
-      end
-    end
-    local ok_call = pcall(open.open, handler, is_url and what or ("path=" .. what))
-    if ok_call then
-      M.hide()
-      return true
-    end
+  if target.type == "url" or target.pinned then
+    return hand_over(target, what)
   end
-
-  -- The system would run a program where it shows a document, and the link is only text in one.
-  local refused = require("lib.nvim.fs.open.is_program").link(what)
-  if refused then
-    require("hover.notify").warn(("not opened, the link %s: %s"):format(refused, what))
-    return false
-  end
-
-  if vim.fn.has("win32") == 1 or vim.fn.has("wsl") == 1 then
-    -- The default command of `vim.ui.open` reads the target as command text there. The target comes from a
-    -- document, so the handlers of other schemes are left out.
-    local opened, why = require("lib.nvim.cross.open_default")(
-      what,
-      { schemes = { "http", "https", "mailto", "file" } }
-    )
-    if opened then
-      M.hide()
-      return true
-    end
-    require("hover.notify").warn(("cannot open %s: %s"):format(what, why or "no opener"))
-    return false
-  end
-
-  if type(vim.ui.open) == "function" then
-    -- `vim.ui.open` reports failure by *returning* `nil, errmsg` rather than
-    -- raising, so `pcall`'s own success flag says nothing about whether it
-    -- opened anything (`LLS-31`). Its first return is the job object on
-    -- success, `nil` on failure -- that is the actual answer to check.
-    local ok_ui, handle = pcall(vim.ui.open, what)
-    if ok_ui and handle then
-      M.hide()
-      return true
-    end
-  end
-
-  require("hover.notify").warn("nothing here can open " .. what)
-  return false
+  -- nil: the question is on screen, and the float goes when the answer is yes
+  return require("hover.ask_program").before(what, function()
+    return hand_over(target, what)
+  end) ~= false
 end
 
 --- Copy what the float shows: its lines into the unnamed register and onto
