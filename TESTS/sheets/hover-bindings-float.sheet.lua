@@ -2,7 +2,7 @@
 -- hover.nvim/testblatt-bindings-checkliste): `:Hover show`, `resize`, `zen`, `pin`, `open` and `next`. Each is typed as
 -- the checklist names it and the sheet reads the float: its size, whether it stays when the cursor goes, what was
 -- handed to the outside, which answer it shows. hover.nvim is set up as the nvim config does
--- (TESTS/sheets/_bindings.lua). `vim.ui.open` is a recorder: nothing outside the editor starts (the config routes
+-- (TESTS/sheets/_bindings.lua). `vim.ui.open` and lib.nvim's start of a program are recorders: nothing outside the editor starts (the config routes
 -- through open.nvim, a `manual` line). Two position answers stand in for the config's documentation.nvim and
 -- insights.nvim, so `:Hover next` has somewhere to step. `:Hover zoom` and `:Hover nav` need a drawn picture: they are
 -- in hover-bindings-zoom.sheet.lua.
@@ -14,8 +14,13 @@ local steps = {
     vim.ui.open = function(what)
       _G.opened = what
       return { wait = function() return { code = 0 } end }
+    end
+    -- Windows and WSL go through open_default of lib.nvim: all of it runs but the start of the program
+    require("lib.nvim.cross.run").run_detached = function(cmd)
+      _G.opened = cmd[#cmd]
+      return true
     end]],
-    note = "hover.nvim as the nvim config sets it up; vim.ui.open records what it is handed",
+    note = "hover.nvim as the nvim config sets it up; what would open a file outside only records what it is handed",
   },
   {
     lua = [[_G.sandbox()
