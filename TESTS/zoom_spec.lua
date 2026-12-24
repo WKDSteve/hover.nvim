@@ -217,6 +217,49 @@ describe("the zoom arithmetic from images.viewport", function()
   end)
 end)
 
+describe("the file a crop is written to", function()
+  local convert, info
+  before_each(function()
+    convert, info = package.loaded["images.convert"], package.loaded["images.info"]
+  end)
+  after_each(function()
+    package.loaded["images.convert"], package.loaded["images.info"] = convert, info
+  end)
+
+  it("is named by a hash of the picture and the rectangle, on Neovim 0.11 too", function()
+    -- the key of a crop is joined with NUL bytes, which `vim.fn.sha256` of 0.11 refuses (E976)
+    local outs = {}
+    package.loaded["images.convert"] = {
+      crop = function(_, _, out)
+        outs[#outs + 1] = out
+      end,
+    }
+    local path = vim.fn.tempname() .. ".png"
+    local fh = assert(io.open(path, "wb"))
+    -- signature, IHDR, 400x300: all the header parser reads
+    fh:write("\137PNG\r\n\26\n\0\0\0\13IHDR\0\0\1\144\0\0\1\44\8\6\0\0\0")
+    fh:close()
+    for _, cx in ipairs({ 0, 0, 1 }) do
+      media.zoomed(path, { zoom = 2, zoom_cx = cx, zoom_cy = 0.5 }, function() end)
+    end
+    local rect = assert(media.zoom_rect({ width = 400, height = 300 }, 2, 0, 0.5))
+    local mtime = vim.uv.fs_stat(path).mtime.sec
+    vim.fn.delete(path)
+    assert.are.equal(3, #outs)
+    if vim.fn.has("nvim-0.12") == 1 then
+      local key = table.concat({ path, mtime, rect.w, rect.h, rect.x, rect.y }, "\0")
+      assert.are.equal(
+        vim.fn.sha256(key) .. ".png",
+        vim.fs.basename(outs[1]),
+        "the name it always had"
+      )
+    end
+    assert.is_truthy(vim.fs.basename(outs[1]):match("^" .. ("%x"):rep(64) .. "%.png$"), outs[1])
+    assert.are.equal(outs[1], outs[2], "the same view is the same file")
+    assert.are_not.equal(outs[1], outs[3], "another part of the picture is another file")
+  end)
+end)
+
 describe("how far in a PDF page may go, which is a different question", function()
   -- A picture runs out of pixels; a vector page never does, so its ceiling is
   -- a number somebody chose rather than one the source can be asked for. What

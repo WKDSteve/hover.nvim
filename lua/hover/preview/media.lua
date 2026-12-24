@@ -471,6 +471,18 @@ end
 local _crops = {}
 
 ---@internal
+--- The key of a crop holds NUL bytes, which `vim.fn.sha256` of Neovim 0.11 refuses (E976);
+--- `lib.nvim.fs.etag` hashes them, but to another sum. So only there: on 0.12 a crop keeps its name.
+---@param text string
+---@return string
+local function sha256(text)
+  if vim.fn.has("nvim-0.12") == 1 then
+    return vim.fn.sha256(text)
+  end
+  return require("lib.nvim.fs.etag").sha256(text)
+end
+
+---@internal
 ---@param path string
 ---@param rect { w: integer, h: integer, x: integer, y: integer }
 ---@return string|nil
@@ -556,7 +568,7 @@ function M.zoomed(path, opts, on_result)
 
   local out = ("%s/hover.nvim/zoom/%s.png"):format(
     vim.fn.stdpath("cache"),
-    vim.fn.sha256(key or (path .. tostring(rect.x)))
+    sha256(key or (path .. tostring(rect.x)))
   )
   local spec = ("%dx%d+%d+%d"):format(rect.w, rect.h, rect.x, rect.y)
   -- The directory does not exist on a fresh profile. images.nvim's own crop makes it today, but that is
