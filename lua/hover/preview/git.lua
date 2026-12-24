@@ -15,9 +15,11 @@
 ---
 --- **The repository is not trusted.** Its own configuration can name programs for git to run: a `textconv`, an
 --- external diff, `gpg.program` behind `log.showSignature`, a pager, `core.fsmonitor`, hooks. `git show` runs here with
---- all of them off -- `commit_ref.lines_async` leaves two on, which is why it is not used -- and where another plugin
---- or a fetch would run one, `scan` reads the names of the settings first. Messages are shown as text, without control
---- characters.
+--- all of them off, whichever lib.nvim is installed, and where another plugin or a fetch would run one, `scan` reads
+--- the names of the settings first. Messages are shown as text, without control characters.
+---
+--- `commit_ref.lines_async` is not used: it returns no handle, so a git could not be ended when the reader leaves or
+--- Neovim quits, and it gives message and files in one list, which `fit` shortens separately.
 ---
 --- **The network is touched by a key and nothing else** (`git_keys.fetch`): it fetches from the remote `origin` as the
 --- repository has it. The web address of a missing commit is only written down.
@@ -629,11 +631,14 @@ function M.fetch(commit, on_done)
   end)
 end
 
----@param win integer
+---@param win integer The window that was asked for. Closed before git has answered, nothing opens.
 ---@param record Hover.CommitRecord
 ---@param title string
 local function open_split(win, record, title)
   show(record.dir, record.full, true, function(res)
+    if not api.nvim_win_is_valid(win) then
+      return
+    end
     if not res.ok then
       notify.warn(("%s: git show failed"):format(title))
       return
@@ -649,9 +654,6 @@ local function open_split(win, record, title)
     vim.bo[buf].bufhidden = "wipe"
     vim.bo[buf].modifiable = false
     vim.bo[buf].readonly = true
-    if not api.nvim_win_is_valid(win) then
-      win = 0
-    end
     local split = api.nvim_open_win(buf, true, { split = "below", win = win })
     vim.keymap.set("n", "q", function()
       pcall(api.nvim_win_close, split, true)
@@ -673,6 +675,9 @@ function M.open(commit, win)
   local title = name_of(commit)
   local ok, view = pcall(require, "gopath.open.commit")
   scan(record.dir, function(settings)
+    if not api.nvim_win_is_valid(win) then
+      return
+    end
     if
       ok
       and settings
@@ -681,9 +686,7 @@ function M.open(commit, win)
       and type(view) == "table"
       and view.open
     then
-      if api.nvim_win_is_valid(win) then
-        api.nvim_set_current_win(win)
-      end
+      api.nvim_set_current_win(win)
       local result = {
         kind = "commit",
         path = title,

@@ -668,6 +668,54 @@ describe("the commit hover", function()
       assert.same({ "commit", full, a, "split" }, got)
     end)
 
+    -- The window is closed while git is at work: at its settings, or at the commit itself.
+    it("opens nothing once the window it was asked for is closed", function()
+      local git = require("lib.nvim.git")
+      local real = git.run_async
+      local asked = 0
+      package.loaded["gopath.open.commit"] = {
+        open = function()
+          asked = asked + 1
+        end,
+      }
+      for _, verb in ipairs({ "config", "show" }) do
+        vim.cmd("split")
+        local win = api.nvim_get_current_win()
+        api.nvim_win_set_cursor(win, { 1, 10 })
+        if verb == "show" then
+          package.loaded["gopath.open.commit"] = nil
+          package.preload["gopath.open.commit"] = function()
+            error("not installed")
+          end
+        end
+        hover.show({ force = true })
+        shows("made in a")
+        local answered = false
+        git.run_async = function(args, opts, on_done)
+          if not vim.tbl_contains(args, verb) then
+            return real(args, opts, on_done)
+          end
+          return real(args, opts, function(res)
+            api.nvim_win_close(win, true)
+            on_done(res)
+            answered = true
+          end)
+        end
+        local ok, err = pcall(function()
+          assert.is_true(hover.open())
+          assert.is_true(vim.wait(5000, function()
+            return answered
+          end, 10))
+        end)
+        git.run_async = real
+        package.preload["gopath.open.commit"] = nil
+        assert.is_true(ok, err)
+        assert.equals(1, #api.nvim_list_wins(), verb)
+        assert.are_not.equal("git", vim.bo.filetype)
+      end
+      assert.equals(0, asked)
+    end)
+
     it("opens a split of its own without it", function()
       package.loaded["gopath.open.commit"] = nil
       package.preload["gopath.open.commit"] = function()
