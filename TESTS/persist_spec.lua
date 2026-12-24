@@ -196,6 +196,33 @@ describe("hover.persist", function()
       end
     )
 
+    it("lets a new default for a type through, unless the saved state names that type", function()
+      -- The state of a session from before commits opened by themselves.
+      local function load(auto_hover)
+        config.reset()
+        persist.reset()
+        config.setup({ persist = true })
+        require("lib.nvim.cache.disk").save(
+          "hover/status",
+          { auto_hover = auto_hover },
+          { dir = dir }
+        )
+        persist.load({ dir = dir })
+        return config.git_auto()
+      end
+      assert.is_true(load(nil))
+      assert.is_true(load({ file = true, image = false }))
+      assert.is_false(load({ git = false }), "switched off by hand")
+      -- `:Hover auto none` and two types on again: every type is the reader's word, `git` among them.
+      local every = { image = true, pdf = true }
+      for _, name in ipairs(require("hover.config.auto_types")()) do
+        every[name] = every[name] or false
+      end
+      assert.is_false(load(every))
+      hover.set_auto("git")
+      assert.is_true(config.git_auto(), "`:Hover auto git` turns it on")
+    end)
+
     it("carries mode, including off", function()
       config.setup({ persist = true })
       hover.set_mode("manual", { silent = true })
