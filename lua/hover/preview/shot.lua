@@ -355,6 +355,7 @@ local function render(target, url, key, opts, on_result)
   end
 
   local out = output_path(url, key)
+  local mine = { key = key }
   local ok_spawn, handle = pcall(vim.system, argv(browser, url, out, opts), {
     text = false,
     timeout = opts.shot_timeout_ms or 20000,
@@ -362,6 +363,12 @@ local function render(target, url, key, opts, on_result)
     -- The exit lands in a fast event context, where opening a window and
     -- reading a file are both out of bounds.
     vim.schedule(function()
+      -- A render that was cancelled reports back after its successor has
+      -- started: clearing `_running` then would forget the successor, and a
+      -- second browser would be started beside it.
+      if _running ~= mine then
+        return
+      end
       _running = nil
       if not uv.fs_stat(out) then
         -- The browser's own exit code is unhelpfully cheerful about a page
@@ -383,7 +390,8 @@ local function render(target, url, key, opts, on_result)
     on_result(say(target, "(the browser would not start)"))
     return
   end
-  _running = { key = key, handle = handle }
+  mine.handle = handle
+  _running = mine
 end
 
 --- Preview a link as the rendered page.
