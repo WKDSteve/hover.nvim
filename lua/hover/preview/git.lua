@@ -41,6 +41,66 @@ M.MISS_MS = 30000
 
 local REMOTE = "origin"
 
+--- The gits started here that have not ended.
+---@type table<{ stop: fun(), is_finished?: fun(): boolean }, true>
+local running = {}
+local exit_hooked = false
+
+--- End every git started here, the one that answers questions included.
+---@return nil
+function M.stop_all()
+  for handle in pairs(running) do
+    pcall(handle.stop)
+  end
+  running = {}
+  batch.stop_all()
+end
+
+--- How long quitting waits for the gits it ends.
+local EXIT_MS = 2000
+
+---@internal
+--- End them all and wait for it: on Windows a `taskkill` does it, which dies with Neovim when that does not wait, and
+--- the `git remote-http` below a fetch would go on.
+local function at_exit()
+  local handles = vim.tbl_keys(running)
+  M.stop_all()
+  if #handles > 0 then
+    vim.wait(EXIT_MS, function()
+      for _, handle in ipairs(handles) do
+        if handle.is_finished and not handle.is_finished() then
+          return false
+        end
+      end
+      return true
+    end, 10)
+  end
+end
+
+---@internal
+--- `git.run_async`, ended with Neovim: a process of `vim.system` goes on when Neovim quits, and a fetch can take a
+--- minute.
+---@param args string[]
+---@param opts Lib.Git.RunOpts
+---@param on_done fun(res: Lib.Git.RunResult)
+---@return { stop: fun() }
+local function run(args, opts, on_done)
+  if not exit_hooked then
+    exit_hooked = true
+    require("lib.nvim.bindings.autocmd").create("VimLeavePre", at_exit, {
+      group = "HoverGit",
+      desc = "hover: end the gits still running at exit",
+    })
+  end
+  local handle
+  handle = git.run_async(args, opts, function(res)
+    running[handle] = nil
+    on_done(res)
+  end)
+  running[handle] = true
+  return handle
+end
+
 ---@alias Hover.CommitStatus "local"|"missing"|"ambiguous"|"no_repo"|"failed"
 
 --- A commit reference and where to look for it.
@@ -215,7 +275,7 @@ local function show(dir, full, patch, on_done)
   end
   args[#args + 1] = full
   args[#args + 1] = "--"
-  return git.run_async(args, {
+  return run(args, {
     dir = dir,
     read_only = true,
     no_lazy_fetch = true,
@@ -225,7 +285,8 @@ local function show(dir, full, patch, on_done)
 end
 
 ---@internal
---- Settings of the repository itself that name a program. `fetch`: one a fetch would start; `view`: one a plain
+--- Settings of the repository itself that name a program. `fetch`: one a fetch would start, or a file it would write
+--- (`http.saveCookies` overwrites `http.cookieFile`, any file of the user); `view`: one a plain
 --- `git show -p` would start (gopath.nvim shows a commit with that).
 local PROGRAMS = {
   fetch = {
@@ -237,6 +298,7 @@ local PROGRAMS = {
     "^remote%..*%.uploadpack$",
     "^remote%..*%.vcs$",
     "^fetch%.bundleuri$",
+    "^http%..*savecookies$",
   },
   view = { "^diff%..*%.textconv$", "^log%.showsignature$" },
 }
@@ -246,7 +308,7 @@ local PROGRAMS = {
 ---@param on_done fun(found: { fetch?: string, view?: string, remote: boolean }|nil) nil: could not be read
 local function scan(dir, on_done)
   local args = { "config", "--list", "--show-scope", "--name-only", "-z" }
-  git.run_async(args, { dir = dir, read_only = true, timeout_ms = 5000 }, function(res)
+  run(args, { dir = dir, read_only = true, timeout_ms = 5000 }, function(res)
     if not res.ok then
       return on_done(nil)
     end
@@ -546,7 +608,7 @@ function M.fetch(commit, on_done)
     if #commit.sha == 40 and commit.sha:match("^%x+$") then
       args[#args + 1] = commit.sha
     end
-    git.run_async(args, {
+    run(args, {
       dir = dir,
       timeout_ms = 60000,
       env = {

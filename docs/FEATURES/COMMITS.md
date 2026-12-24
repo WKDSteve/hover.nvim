@@ -62,12 +62,14 @@ opens nothing, and the place is handed on to whatever else answers for it.
 
 Nothing here talks to a server until `gF` is pressed. It fetches from the remote
 named `origin`, as the repository has it, without tags, submodules or hooks. The
-web page of a missing commit is only written into the float.
+web page of a missing commit is only written into the float. A fetch that
+still runs when Neovim quits is ended.
 
 ## What a repository may not do
 
 A repository can name programs in its own configuration, for diffs, for
 signatures, for ssh. The hover runs `git show` with them switched off. Where a
-fetch would need one, it is not offered, and the float names the setting; use
+fetch would need one, or would write a file the repository names
+(`http.saveCookies`), it is not offered, and the float names the setting; use
 your own terminal for that repository. Messages are shown as plain text,
 without control characters.

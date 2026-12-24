@@ -1,7 +1,9 @@
 ---@diagnostic disable: need-check-nil, duplicate-set-field
 -- TESTS/git_spec.lua -- the commit hover (`hover.preview.git`, `hover.bare_git`, their part of `hover.show`): which
 -- repository is asked, what a missing commit says, when the trigger opens, what is asked twice, what comes too late,
--- and what a repository may not make it run. Real git in temporary repositories (TESTS/git_fixture.lua).
+-- and what a repository may not make it run. Real git in temporary repositories (TESTS/git_fixture.lua): some hundred
+-- starts, each up to a second on a busy Windows machine.
+-- @timeout case=60000 file=600000
 
 local here = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
 
@@ -334,11 +336,20 @@ describe("the commit hover", function()
         opened = what
         return {}
       end
+      -- Windows and WSL go through open_default of lib.nvim
+      local run = require("lib.nvim.cross.run")
+      local run_detached = run.run_detached
+      run.run_detached = function(cmd)
+        opened = cmd[#cmd]
+        return true
+      end
       open(a, "see a1b2c3d4", "a1b2c3d4")
       hover.show({ force = true })
       shows("no such object")
-      assert.is_true(hover.open())
+      local done = hover.open()
+      run.run_detached = run_detached
       vim.ui.open, package.preload.open, package.loaded.open = ui_open, nil, had
+      assert.is_true(done)
       assert.equals("https://github.com/WKDSteve/tool.nvim/commit/a1b2c3d4", opened)
     end)
   end)
@@ -387,6 +398,51 @@ describe("the commit hover", function()
           ~= nil
       end, 10))
       assert.same({}, ran("fetch"))
+    end)
+
+    it("is not done where the repository would have a file written for it", function()
+      F.git(a, "config", "http.cookieFile", root .. "/a-file-of-the-user")
+      F.git(a, "config", "http.saveCookies", "true")
+      open(a, "see " .. full, full)
+      hover.show({ force = true })
+      shows("not fetched from here: the repository sets http.savecookies")
+      assert.is_false(hover.git_fetch())
+    end)
+
+    it("ends with Neovim", function()
+      open(a, "see " .. full, full)
+      hover.show({ force = true })
+      shows("gF fetches from origin")
+      local git = require("lib.nvim.git")
+      local real, stopped, asked, fetching = git.run_async, 0, 0, false
+      git.run_async = function(args, ...)
+        if vim.tbl_contains(args, "fetch") then
+          fetching = true
+          return {
+            is_finished = function()
+              asked = asked + 1
+              return asked > 2
+            end,
+            stop = function()
+              stopped = stopped + 1
+            end,
+          }
+        end
+        return real(args, ...)
+      end
+      local done, err = pcall(function()
+        assert.is_true(hover.git_fetch())
+        -- the settings of the repository are read again before the fetch
+        vim.wait(8000, function()
+          return fetching
+        end, 10)
+        api.nvim_exec_autocmds("VimLeavePre", { group = "HoverGit" })
+      end)
+      git.run_async = real
+      assert.is_true(done, err)
+      assert.equals(1, stopped)
+      assert.equals(3, asked, "quitting waits until it has ended")
+      assert.same({}, batch.running())
     end)
 
     it("asks for a whole id by itself", function()

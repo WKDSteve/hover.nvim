@@ -52,6 +52,8 @@ return {
     spawn = {
       -- bare_git_spec.lua: "starts git when the request is explicit" runs real `git cat-file` / `git show`.
       "git",
+      -- git_spec.lua: lib.nvim ends a git and what it started with it, on Windows
+      "taskkill",
       -- zoom_spec.lua: the crop check cuts a generated picture with the real ImageMagick (only with images.nvim).
       "magick",
       -- hover.copy-real (`clipboard = "real"`): testing.sheet saves and restores the system clipboard with it
