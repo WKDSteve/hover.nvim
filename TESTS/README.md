@@ -93,7 +93,7 @@ is about that module specifically, as opposed to the module merely being
 | Module | Spec | Notes |
 | --- | --- | --- |
 | `bare_git.lua` | `bare_git_spec.lua` | |
-| `bare_path.lua` | `bare_path_spec.lua` | |
+| `bare_path.lua` | `bare_path_spec.lua`, `underscore_path_spec.lua` | |
 | `bare_url.lua` | `bare_url_spec.lua` | added by the 2026-09-18 audit (see below) |
 | `bindings/autocmds.lua` | `registry_spec.lua` | `attach`/`anything_to_show`/`detach_all` all directly exercised, including that a wiped buffer and `detach_all` take back the records and the group (`taking it back`) |
 | `bindings/init.lua` | — | three-line aggregator, no branching of its own; each of the three `setup()`s it calls is covered where it is used directly |
@@ -109,7 +109,7 @@ is about that module specifically, as opposed to the module merely being
 | `float.lua` | `registry_spec.lua`, `resize_spec.lua`, `zen_spec.lua`, `zoom_spec.lua`, `video_spec.lua` | the most heavily exercised module in the suite; every sizing/positioning path is driven through a real float |
 | `formats.lua` | `video_spec.lua` | data table + three lookups; no dedicated file needed |
 | `health.lua` | `health_spec.lua` | added by the 2026-09-18 audit — had zero coverage before it; see below |
-| `init.lua` | nearly every spec | `require("hover")` is the plugin's own public surface; exercised end to end throughout |
+| `init.lua` | nearly every spec, `position_then_target_spec.lua`, `line_rerender_spec.lua` | `require("hover")` is the plugin's own public surface; exercised end to end throughout |
 | `linkcache.lua` | `linkcache_spec.lua` | driven through `preview.url.fetch` with `lib.nvim.net.curl` stubbed; "a new session" is the in-memory stores dropped with the directory left standing |
 | `notify.lua` | — | a one-line re-export of `lib.nvim.notify`; nothing of its own to test |
 | `persist.lua` | `persist_spec.lua` | |
@@ -117,15 +117,15 @@ is about that module specifically, as opposed to the module merely being
 | `preview/binary.lua` | `binary_spec.lua` | added by the 2026-09-18 audit |
 | `preview/external.lua` | `external_spec.lua` | |
 | `preview/git.lua` | `git_spec.lua` | added by the 2026-09-18 audit |
-| `preview/media.lua` | `resize_spec.lua`, `zoom_spec.lua`, `window_spec.lua`, `office_spec.lua` (stubbed) | |
+| `preview/media.lua` | `resize_spec.lua`, `zoom_spec.lua`, `window_spec.lua`, `office_spec.lua` (stubbed), `bmp_topdown_spec.lua` | |
 | `preview/monitor.lua` | `monitor_spec.lua` | added by the 2026-09-18 audit; `M.detect_async` (no `wait()`, answer on the main loop) since 2026-11-21; the OS scripts themselves are excluded, see below |
 | `preview/office.lua` | `office_spec.lua` | added by the 2026-09-18 audit — the module exported `M.reset()` with a doc comment saying it exists for tests, and had none |
 | `preview/playback.lua` | `playback_spec.lua` | |
-| `preview/shot.lua` | `shot_spec.lua` | |
+| `preview/shot.lua` | `shot_spec.lua`, `shot_cancel_spec.lua` | |
 | `preview/text.lua` | `bare_path_spec.lua`, `registry_spec.lua` | |
-| `preview/url.lua` | `url_spec.lua` | |
+| `preview/url.lua` | `url_spec.lua`, `url_meta_spec.lua` | |
 | `preview/video.lua` | `video_spec.lua` | |
-| `preview/webpdf.lua` | `webpdf_spec.lua` | |
+| `preview/webpdf.lua` | `webpdf_spec.lua`, `webpdf_proto_spec.lua` | |
 | `preview/window.lua` | `window_spec.lua` | |
 | `registry.lua` | `registry_spec.lua` | |
 | `scope.lua` | `scope_spec.lua` | |
