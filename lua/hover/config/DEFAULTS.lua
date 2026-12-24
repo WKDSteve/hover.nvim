@@ -82,14 +82,16 @@ return {
   --- silently disabled.
   ---@type table<string, boolean>|boolean|string[]
   auto_hover = {
-    -- The two that are worth an interruption without being asked.
+    -- Worth an interruption without being asked (and `git`, below).
     image = true,
     pdf = true,
 
     anchor = false,
     directory = false,
     file = false,
-    git = false,
+    -- A commit id says nothing by itself: what it did is as invisible in the
+    -- line as a picture is. `git.auto` below decides whether git is asked.
+    git = true,
     markdown = false,
     missing = false,
     office = false,
@@ -524,6 +526,19 @@ return {
   ---@type boolean
   positions = true,
 
+  --- Commit ids: `a1b2c3d`, and `repo@a1b2c3d` for a repository below
+  --- `$REPOS_DIR`. See `docs/FEATURES/COMMITS.md`.
+  git = {
+    -- On: resting on a commit id shows what the commit did. Only for text that
+    -- can hardly be anything else, and only where that commit exists: a hex
+    -- word that is none opens nothing. Finding out costs the editor 0.01 ms (a
+    -- git that is already running is asked, see `hover.git_batch`), a commit
+    -- seen for the first time one process start; nothing waits for either.
+    -- Off: only `:Hover show` asks git.
+    ---@type boolean
+    auto = true,
+  },
+
   --- Office documents (`.docx`, `.xlsx`, `.pptx`, `.odt`, and the legacy
   --- binary formats).
   office = {
@@ -939,6 +954,14 @@ return {
   ocr_keys = {
     ---@type string|string[]
     ocr = { "gO" },
+  },
+
+  --- Fetch the commit a hover says is missing, from the remote `origin` of that
+  --- repository. Borrowed only while such a hover is up, and the only way a
+  --- commit hover ever touches the network. See `hover.preview.git`.
+  git_keys = {
+    ---@type string|string[]
+    fetch = { "gF" },
   },
 
   --- Move the magnified view, borrowed while a hover is zoomed in -- and,

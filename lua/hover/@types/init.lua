@@ -54,6 +54,8 @@
 ---@field zoom_keys? Hover.ZoomKeys
 ---@field zen_keys? Hover.ZenKeys
 ---@field copy_keys? Hover.CopyKeys # Keys that copy what the float shows. See `hover.copy`.
+---@field git? { auto?: boolean } # Commit ids; `auto`: looked up by the automatic trigger too.
+---@field git_keys? { fetch?: string|string[] } # Key that fetches a commit the hover says is missing.
 ---@field ocr_keys? Hover.OcrKeys # Keys that read the text out of the picture on screen (images.nvim OCR). See `hover.ocr`.
 ---@field dismiss_keys? string|string[] # Keys that wave the hover on screen away. Default `{ "q", "<Esc>" }`; a configured list replaces the default, and an empty one binds nothing.
 ---@field open_keys? string|string[] # Keys that open what the float is showing, through open.nvim or `vim.ui.open`. Default `{ "gf" }`; an empty list binds nothing.
@@ -322,6 +324,7 @@
 ---@field dismissed? boolean # The float of this hover closed itself (a cursor move): an answer still on its way does not open it again.
 ---@field dir_dir? string # The directory currently browsed, once a target has resolved to one. Distinct from `target.path`, which only ever names where the hover *started*: descending into a subdirectory rewrites this without reclassifying anything.
 ---@field dir_entries? Hover.DirEntry[] # This directory's rendered entries, copied from the content that built it -- see `Hover.Content.dir_entries`.
+---@field git_fetch? boolean # The commit on screen is missing and can be fetched -- see `Hover.Content.git_fetch`.
 ---@field dir_expanded? string[] # The folders of this directory hover the reader opened in place. Gone when the hover steps into another directory.
 ---@field dir_expandable? boolean # Whether what drew the listing can show a folder open in place -- see `Hover.Content.dir_expandable`.
 ---@field dir_selected? integer # 1-based index into `dir_entries` -- the row `nav_keys`/`dir_keys.click` act on. Reset to 1 whenever `dir_dir` changes.
@@ -335,6 +338,7 @@
 ---@field raw string # The target exactly as written.
 ---@field refused? boolean # A `missing` target that was not looked at on purpose (a network path, a FIFO or device): not broken, so not marked as broken.
 ---@field path? string # Absolute, normalized path for local targets.
+---@field commit? Hover.Commit # For `type == "git"`: the reference, and the repository it is looked up in.
 ---@field anchor? string # Fragment after `#`, without the `#`.
 ---@field url? string # Normalized URL for `type == "url"`.
 ---@field ext? string # Lowercased extension, when there is one.
@@ -353,6 +357,7 @@
 ---@field col_end integer # 0-based end column.
 ---@field line? integer # 1-based line the target named (`init.lua:42`), when it named one.
 ---@field line_end? integer # Last line, when the target named a range (`init.lua:10-20`).
+---@field commit? Hover.Commit # Set by `hover.bare_git`.
 ---@field kind? string # Free-form label from the source ("mdlink", "bare_path", ...).
 
 --- One plugin's contribution, keyed by plugin name so a second `setup()`
@@ -483,6 +488,8 @@
 ---@field tail_marker? boolean # The last line of `lines` is the truncation marker of a text or directory preview (`…`, `… (N entries)`), not content; `:Hover copy` leaves it out.
 ---@field pending? boolean # Provisional; an async result replaces it (and it is not cached).
 ---@field cancel? fun() # With `pending`: ends the process behind it. Called when nobody waits for the answer any more.
+---@field quiet? boolean # With `pending`: no placeholder, however long it takes.
+---@field git_fetch? boolean # The commit is missing here and its repository has a remote to ask; drives `git_keys.fetch`.
 ---@field transient? boolean # Final, and shown, but not cached: built from a kept page whose refresh is still out.
 
 --- One child of a browsed directory. Deliberately the only shape

@@ -136,6 +136,14 @@ local SWITCHES = {
     off_msg = "in a parsed buffer, paths hover in comments and strings only",
     desc = "whether a bare path hovers inside executable code, not just comments and strings",
   },
+  commits = {
+    path = { "git", "auto" },
+    auto_type = "git",
+    label = "commit ids",
+    on_msg = "a commit id shows what the commit did",
+    off_msg = "a commit id is looked up for `:Hover show` only",
+    desc = "whether resting on a commit id (`a1b2c3d`, `repo@a1b2c3d`) looks it up in its repository",
+  },
   positions = {
     path = { "positions" },
     auto_type = "position",
@@ -175,6 +183,7 @@ local ORDER = {
   "missing",
   "notify",
   "code",
+  "commits",
   "positions",
   "images",
   "office",

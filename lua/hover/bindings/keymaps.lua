@@ -190,7 +190,7 @@ end
 --- argument stops being readable -- `borrow(c, f, g, h, true)` says nothing
 --- about which of them pans. A fourth condition is one key here.
 ---@param content Hover.Content|nil
----@param handlers { next_answer?: fun(), has_answers?: boolean, scroll?: fun(delta: integer), resize?: fun(delta: integer), nav?: fun(dx: integer, dy: integer), zoom?: fun(delta: integer), zoomed?: boolean, zoomable?: boolean, zen?: fun(), transport?: fun(), transport_step?: fun(delta: integer), transport_seek?: fun(direction: integer), dir_browse?: boolean, dir_click?: fun(line0: integer), dir_expand?: fun(): boolean }
+---@param handlers { next_answer?: fun(), has_answers?: boolean, scroll?: fun(delta: integer), resize?: fun(delta: integer), nav?: fun(dx: integer, dy: integer), zoom?: fun(delta: integer), zoomed?: boolean, zoomable?: boolean, zen?: fun(), transport?: fun(), transport_step?: fun(delta: integer), transport_seek?: fun(direction: integer), dir_browse?: boolean, dir_click?: fun(line0: integer), dir_expand?: fun(): boolean, git_fetch?: fun() }
 ---@return nil
 function M.borrow(content, handlers)
   handlers = handlers or {}
@@ -240,6 +240,15 @@ function M.borrow(content, handlers)
       local notify = require("hover.notify");
       (ok and notify.info or notify.warn)(message)
     end, "hover: read the text of the picture this hover shows")
+  end
+
+  -- Only while the hover says a commit is missing and its repository has a
+  -- remote to ask.
+  if handlers.git_fetch then
+    local gk = type(cfg.git_keys) == "table" and cfg.git_keys or {}
+    for _, lhs in ipairs(M.keylist(gk.fetch)) do
+      take(seen, lhs, handlers.git_fetch, "hover: fetch the missing commit from its remote")
+    end
   end
 
   -- Full screen, for *any* hover, and before the scroll keys so a key in both

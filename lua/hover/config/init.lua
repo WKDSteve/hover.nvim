@@ -501,6 +501,13 @@ function M.scope_families()
   return out
 end
 
+--- Whether a commit id is looked up by the automatic trigger: the switch, and the type it opens as.
+---@return boolean
+function M.git_auto()
+  local git = M.get().git
+  return type(git) == "table" and git.auto ~= false and M.auto_hover_for("git")
+end
+
 --- Whether a registered position preview may open a float.
 ---@return boolean
 function M.positions_enabled()
