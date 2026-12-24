@@ -53,6 +53,12 @@ return {
     docs = "docs/commands.md",
   },
   {
+    id = "hover.commit-rest",
+    title = "Resting on a commit id shows the commit; gF fetches a missing one from its remote, gf opens it",
+    surface = { "command:Hover commits", "config:git.auto", "config:git_keys.fetch" },
+    docs = "docs/FEATURES/COMMITS.md",
+  },
+  {
     id = "hover.contributions",
     title = "Another plugin or the config adds a preview of its own",
     docs = "docs/FEATURES/CONTRIBUTIONS.md",
