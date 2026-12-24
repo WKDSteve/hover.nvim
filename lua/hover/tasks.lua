@@ -3,6 +3,7 @@
 ---
 --- What an id names is asked of `tasks_nvim.resolve`, the same interface gopath.nvim jumps through, so the hover
 --- shows exactly the places a jump would go to. tasks.nvim is a soft dependency: without it nothing is registered.
+--- It is loaded by the first hover, not by `setup()`: with lazy.nvim a `require` would pull it in at startup.
 
 local M = {}
 
@@ -73,7 +74,13 @@ end
 ---@param col integer 0-based
 ---@return Hover.Content|nil
 function M.position(bufnr, row, col)
-  local targets, token = require("tasks_nvim.resolve").resolve_at(bufnr, row, col)
+  local ok, resolve = pcall(require, "tasks_nvim.resolve")
+  if not ok then
+    -- found but not loadable: asked once, then off the hover
+    require("hover.registry").register("hover.tasks", {})
+    return nil
+  end
+  local targets, token = resolve.resolve_at(bufnr, row, col)
   if #targets == 0 then
     return nil
   end
@@ -87,10 +94,24 @@ function M.position(bufnr, row, col)
   return { lines = lines, title = token }
 end
 
---- Register the provider, if tasks.nvim can be loaded.
+--- Whether tasks.nvim is there, found without loading it.
+---@return boolean
+local function available()
+  if package.loaded["tasks_nvim.resolve"] or package.preload["tasks_nvim.resolve"] then
+    return true
+  end
+  if #vim.api.nvim_get_runtime_file("lua/tasks_nvim/resolve.lua", false) > 0 then
+    return true
+  end
+  -- a plugin lazy.nvim has not loaded yet is on no runtimepath
+  local lazy = package.loaded["lazy.core.config"]
+  return lazy ~= nil and (lazy.plugins or {})["tasks.nvim"] ~= nil
+end
+
+--- Register the provider, if tasks.nvim is there.
 ---@return boolean registered
 function M.setup()
-  if not pcall(require, "tasks_nvim.resolve") then
+  if not available() then
     return false
   end
   require("hover.registry").register("hover.tasks", { positions = { M.position } })

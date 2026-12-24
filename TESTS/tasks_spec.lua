@@ -33,10 +33,36 @@ describe("hover.tasks", function()
   end
 
   it("registers nothing without tasks.nvim", function()
-    package.preload["tasks_nvim.resolve"] = function()
-      error("not installed")
-    end
     assert.is_false(tasks.setup())
+    assert.is_false(registry.has_positions())
+  end)
+
+  it("does not load tasks.nvim before the first hover", function()
+    local loads = 0
+    package.preload["tasks_nvim.resolve"] = function()
+      loads = loads + 1
+      return {
+        resolve_at = function()
+          return {}, nil
+        end,
+      }
+    end
+    assert.is_true(tasks.setup())
+    assert.is_nil(package.loaded["tasks_nvim.resolve"])
+    registry.position_at(0, 1, 0)
+    assert.are.equal(1, loads)
+  end)
+
+  it("leaves the hover after one failed load", function()
+    local loads = 0
+    package.preload["tasks_nvim.resolve"] = function()
+      loads = loads + 1
+      error("broken")
+    end
+    assert.is_true(tasks.setup())
+    assert.is_nil(registry.position_at(0, 1, 0))
+    assert.is_nil(registry.position_at(0, 1, 0))
+    assert.are.equal(1, loads)
     assert.is_false(registry.has_positions())
   end)
 
