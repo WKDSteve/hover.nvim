@@ -33,6 +33,8 @@
 --- (non-fullscreen) placement on those platforms was not something this
 --- could be tested against, so no index is guessed there.
 
+local ps_refusal = require("hover.preview.ps_refusal")
+
 local M = {}
 
 ---@internal
@@ -153,9 +155,9 @@ local function prepare()
 
   local argv, ext
   if platform == "windows" then
-    argv, ext =
-      { "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File" },
-      ".ps1"
+    -- No policy switch: the script runs under the machine's execution policy, and a refusal is
+    -- reported (`preview.ps_refusal`).
+    argv, ext = { "powershell.exe", "-NoProfile", "-NonInteractive", "-File" }, ".ps1"
   elseif platform == "macos" then
     argv, ext = { "osascript" }, ".applescript"
   else
@@ -232,6 +234,7 @@ function M.detect(timeout_ms)
   if not ok then
     return nil
   end
+  ps_refusal.check(result)
   return parse(result)
 end
 
@@ -260,6 +263,7 @@ function M.detect_async(on_done, timeout_ms)
     return
   end
   local ok = pcall(vim.system, argv, { text = true, timeout = timeout_ms or 1000 }, function(result)
+    ps_refusal.check(result)
     finish(parse(result))
   end)
   if not ok then
