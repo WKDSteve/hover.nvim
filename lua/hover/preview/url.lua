@@ -95,42 +95,6 @@ local function decode(s)
 end
 
 ---@internal
---- Where a tag name ends: at whitespace, `/` or `>`.
----
---- Not `%f[%W]`, which is what this used to be: `-` is not a word character,
---- so `<style-x>` (a custom element) counted as a `<style>` and took
---- everything up to the next real `</style>` with it.
-local TAG_END = "%f[%s/>]"
-
----@internal
---- Pull `<title>` and `<meta name="description">` out of an HTML body.
---- Deliberately pattern-based: a hover does not justify a real HTML parser,
---- and a miss degrades to "no title found" rather than being wrong.
----@param body string
----@return string|nil title
----@return string|nil description
-local function extract_meta(body)
-  local title = body:match("<title" .. TAG_END .. "[^>]*>(.-)</title>")
-  if title then
-    title = decode(vim.trim(title:gsub("%s+", " ")))
-    if title == "" then
-      title = nil
-    end
-  end
-
-  local description = body:match("<meta[^>]-name=[\"']description[\"'][^>]-content=[\"'](.-)[\"']")
-    or body:match("<meta[^>]-content=[\"'](.-)[\"'][^>]-name=[\"']description[\"']")
-  if description then
-    description = decode(vim.trim(description:gsub("%s+", " ")))
-    if description == "" then
-      description = nil
-    end
-  end
-
-  return title, description
-end
-
----@internal
 --- Named character references a documentation page actually produces, and
 --- nothing else.
 ---
@@ -220,6 +184,42 @@ local function unescape(s)
       return ENTITIES[name] or ("&" .. name .. ";")
     end)
   )
+end
+
+---@internal
+--- Where a tag name ends: at whitespace, `/` or `>`.
+---
+--- Not `%f[%W]`, which is what this used to be: `-` is not a word character,
+--- so `<style-x>` (a custom element) counted as a `<style>` and took
+--- everything up to the next real `</style>` with it.
+local TAG_END = "%f[%s/>]"
+
+---@internal
+--- Pull `<title>` and `<meta name="description">` out of an HTML body.
+--- Deliberately pattern-based: a hover does not justify a real HTML parser,
+--- and a miss degrades to "no title found" rather than being wrong.
+---@param body string
+---@return string|nil title
+---@return string|nil description
+local function extract_meta(body)
+  local title = body:match("<title" .. TAG_END .. "[^>]*>(.-)</title>")
+  if title then
+    title = unescape(vim.trim((title:gsub("%s+", " "))))
+    if title == "" then
+      title = nil
+    end
+  end
+
+  local description = body:match("<meta[^>]-name=[\"']description[\"'][^>]-content=[\"'](.-)[\"']")
+    or body:match("<meta[^>]-content=[\"'](.-)[\"'][^>]-name=[\"']description[\"']")
+  if description then
+    description = unescape(vim.trim((description:gsub("%s+", " "))))
+    if description == "" then
+      description = nil
+    end
+  end
+
+  return title, description
 end
 
 ---@internal
