@@ -2301,13 +2301,14 @@ local function activate_selected()
   -- time -- and that one may since have closed, which the validity check is
   -- for. See `Hover.Open.win`.
   local win = _open.win
+  local open_literal = require("lib.nvim.buffer.open_literal")
   local ok, err = pcall(function()
     if win and api.nvim_win_is_valid(win) then
       api.nvim_win_call(win, function()
-        vim.cmd.edit(vim.fn.fnameescape(entry.path))
+        open_literal(entry.path)
       end)
     else
-      vim.cmd.edit(vim.fn.fnameescape(entry.path))
+      open_literal(entry.path)
     end
   end)
   if ok then
