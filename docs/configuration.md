@@ -32,7 +32,7 @@ default rather than extending it, which is what a list should mean. `{}` binds n
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `mode` | `"auto"` | `auto` \| `manual` \| `off`. The switch above every other switch — see [Modes](#modes). |
-| `auto_hover` | `{ "image", "pdf" }` | Which target types the automatic trigger opens a float for. A list of type names, `true` for every type, or `false` for none. Gates the **trigger** only: `:Hover show` answers for every type regardless. See [What opens by itself](#what-opens-by-itself). |
+| `auto_hover` | `{ "image", "pdf", "git" }` | Which target types the automatic trigger opens a float for. A list of type names, `true` for every type, or `false` for none. Gates the **trigger** only: `:Hover show` answers for every type regardless. See [What opens by itself](#what-opens-by-itself). |
 | `persist` | `true` | Write `mode`, `auto_hover` and every switch back over this configuration the next time `enable()` runs, so a runtime change outlives the session it was made in. `false` for a session-only override instead. See [Persisting runtime changes](#persisting-runtime-changes). |
 | `trigger` | `{ "CursorHold" }` | `"CursorHold"` follows `'updatetime'` and adds `delay_ms` on top. `"cursor"` is CursorMoved plus this plugin's own debounce — `delay_ms` is then absolute, and nothing fires while the cursor stands still. `"mouse"` also needs `:set mousemoveevent`, which is never set for you. |
 | `delay_ms` | `250` | Debounce before the float opens. |
@@ -49,7 +49,7 @@ default rather than extending it, which is what a list should mean. `{}` binds n
 | `zen.pin` | `true` | Whether `:Hover zen` also pins the float. On, and this default follows from a mechanism rather than taste: the float is `focusable = false` and its dismissal hangs on `CursorMoved`, so an unpinned full-screen hover closes on the first key that is not borrowed. `false` gives exactly that transient reading back. Leaving zen releases only a pin zen itself took. See [ZEN.md](FEATURES/ZEN.md). |
 | `placeholder_grace_ms` | `250` | How long an async preview may take before a "rendering…" placeholder is allowed to interrupt. Below this, waiting quietly reads as instant; above it, silence reads as breakage. |
 
-## The thirteen switches
+## The fourteen switches
 
 Each of these has a `:Hover` route too, and the route is the way to throw one for the
 session — see [commands.md](commands.md). **Implication runs upward only:** `fetch` turns
@@ -85,6 +85,7 @@ clearing their flag, so turning it back on restores what you had.
 | `paths.notify_missing` | `true` | Whether an explicit request (`:Hover show`, the show key) on a target that resolves to nothing also sends a message with the resolved path and the folder it was resolved against. Never from the automatic trigger; the marker in the float is unchanged. Needs `paths.missing`. |
 | `paths.code` | `false` | Whether a bare path hovers inside executable code. Off: in a parsed buffer, only comments and strings are searched. Prose is untouched — see [BARE-PATHS.md](FEATURES/BARE-PATHS.md#where-one-is-looked-for). |
 | `paths.scope` | `{ prose = {}, code = {} }` | Treesitter capture families this plugin has never heard of, taught to it for one grammar. Almost always right to leave empty: the gate already falls open on anything it does not recognise, so an exotic language gets no gating rather than wrong gating. The `code` side is the footgun — adding a family there can silently switch bare paths off in a language. `:checkhealth hover` reports whatever is set here. |
+| `git.auto` | `true` | Whether resting on a commit id looks it up. Only for text that can hardly be anything else, and a hex word that is no commit opens nothing. No editor time is spent waiting: see [COMMITS.md](FEATURES/COMMITS.md). Off, `:Hover show` still answers. |
 | `positions` | `true` | Whether a registered *position* preview may open a float — a plugin saying something about where the cursor is, when it points at nothing. Costs nothing with none registered. |
 | `office.convert` | `false` | Whether a `.docx`/`.xlsx`/`.pptx`/… is converted to a PDF and shown as a page. Off: converting one means starting LibreOffice, which is seconds rather than milliseconds. |
 | `office.timeout_ms` | `60000` | LibreOffice's first start is slow, and a timeout that fires on it looks like a broken feature. |
@@ -117,6 +118,7 @@ borrow condition is in [BINDINGS.md](BINDINGS.md).
 | `keymaps.show` | `false` | Owned, kept. A key for `:Hover show`. No key is claimed unless asked for. |
 | `dismiss_keys` | `{ "q", "<Esc>" }` | **every** hover — anything can be waved away, a picture included |
 | `open_keys` | `{ "gf" }` | Open what the float is showing — through [open.nvim](https://github.com/WKDSteve/open.nvim) when installed, else `vim.ui.open` |
+| `git_keys.fetch` | `{ "gF" }` | A hover that says a commit is missing, in a repository with a remote `origin`: fetch it from there. Never by itself. |
 | `copy_keys.copy` | `{ "Y" }` | **every** hover: copy what the float shows — its lines into the unnamed register and the clipboard, or the picture on screen (the zoomed crop, the PDF page) as a file whose path goes there. `Y` already means yank, the float cannot be entered to yank from it, and `y$` on the line underneath is back when the float closes. See `:Hover copy` |
 | `ocr_keys.ocr` | `{ "gO" }` | **every** hover: read the text out of the picture on screen (an image, the PDF page, the zoomed crop) with images.nvim's OCR (tesseract); the text opens in a scratch split. A hover with no picture answers with one line. See `:Hover ocr` |
 | `zen_keys.toggle` | `{ "F" }` | **any** hover with a target. `F` is find-character-backwards: on its own it waits for a second character and completes nothing, so the borrow displaces no finished operation. `z` was the mnemonic and cannot be taken — it is a prefix, and a swallowed `zz` does not announce itself |
@@ -348,8 +350,8 @@ are `image`, `pdf`, `office`, `video`, `markdown`, `file`, `directory`, `url`,
 
 ```lua
 require("hover").setup({
-  auto_hover = { "image", "pdf" },        -- the default
-  -- auto_hover = { "image", "pdf", "file", "position" },  -- and text files too
+  auto_hover = { "image", "pdf", "git" }, -- the default
+  -- auto_hover = { "image", "pdf", "git", "file", "position" },  -- and text files too
   -- auto_hover = true,                   -- everything
   -- auto_hover = false,                  -- nothing; same effect as mode = "manual"
 })

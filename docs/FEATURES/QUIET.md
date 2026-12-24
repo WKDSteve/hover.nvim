@@ -2,8 +2,8 @@
 
 Why so little of this plugin is on by default, and where the lines were drawn.
 For *what* the switches are and how to throw them, see
-[commands.md](../commands.md#the-thirteen-switches) and
-[configuration.md](../configuration.md#the-thirteen-switches); this page is the
+[commands.md](../commands.md#the-fourteen-switches) and
+[configuration.md](../configuration.md#the-fourteen-switches); this page is the
 reasoning underneath.
 
 ## What the complaint actually was
@@ -59,10 +59,10 @@ target turned out to **be**, and the two cross: a markdown link can point at a
 picture or at a text file, so "pictures only, however they were written" was
 not sayable at all before it existed.
 
-It resolves to `{ "image", "pdf" }`, and the argument is the same one the other
+It resolves to `{ "image", "pdf", "git" }`, and the argument is the same one the other
 two axes make, applied per type rather than per source. **A picture or a
-rendered page is the only thing this plugin shows that cannot be read off the
-line the cursor is on.** A file's first lines are a *shortcut* — useful, and a
+rendered page cannot be read off the line the cursor is on**, and neither can
+what a commit id stands for ([COMMITS.md](COMMITS.md)). A file's first lines are a *shortcut* — useful, and a
 shortcut for something you could also just open, while the float lands over the
 paragraph you were reading to give it to you. The value per interruption is
 very unevenly spread across the target types, and this is the axis it is spread

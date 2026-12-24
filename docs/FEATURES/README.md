@@ -19,6 +19,9 @@ design. [docs/README.md](../README.md) indexes all of it.
   *negative* when it is wrong: how a path with no link syntax around it is
   recognised, where it is looked for, and the three measurements that shaped
   both.
+- **[COMMITS.md](COMMITS.md)** — a commit id, and `repo@id`: why it may open
+  by itself although a git start is expensive, which text counts as an id, what
+  a missing commit says, and what a repository may not make the hover run.
 - **[DIRECTORY.md](DIRECTORY.md)** — who draws the listing of a directory
   hover: filetree.nvim's own tree when it is loaded, the plugin's own scan
   otherwise, why the tree is asked and let go in one call, and why a `require`

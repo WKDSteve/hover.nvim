@@ -64,6 +64,7 @@ what is left for a person (`judge` and `manual`).
 | `hover-bindings-float` | `hover.nvim/abnahme-bindings-testblaetter` | `:Hover show`, `resize` (rows), `zen` (built against the editor's height, pinned), `pin` (stays through a move, released goes), `open` (handed to `vim.ui.open`, a recorder), `next` (two position answers, wraps) | `:Hover open` through open.nvim, `:Hover next` with the config's plugins |
 | `hover-bindings-effects` | `hover.nvim/abnahme-bindings-testblaetter` | what six switches do, by the trigger (`:Hover auto all`, CursorHold) and `:Hover why`: `links` (a markdown link opens its file / is no target), `links web` (an https link hovers / is no target), `links web fetch` (one request to the stub, the status line), `paths missing` (the broken-link float / named as off), `positions` (a stand-in answer / the class named as off), `paths code` (a path in Lua code named as off / opens) | a real page through `fetch` (`hover-http-preview-live`) |
 | `hover-bindings-zoom` | `hover.nvim/abnahme-bindings-testblaetter` | `:Hover zoom`/`zoom in`/`out`/`reset` and `:Hover nav` on a real picture (crops written, the messages where nothing is zoomed), `:Hover images` off (the size as text) and on (the blank canvas); like `hover-copy-zoom-crop` a reported skip without images.nvim and a magick that reads a picture in the child (Windows, CI), it runs in WSL | the sharp detail in a terminal that draws pictures |
+| `hover-commit-rest` | — | resting on a commit id opens the float (real git, fixed dates), a hex word that is none opens nothing, `repo@id` of a commit missing here names it and `gF` fetches it from a remote on disk, `gf` opens the commit in a split | — |
 | `hover-git-object` | — | `:Hover show` on a commit id in a sandbox repository (real git, fixed dates): `git show --stat` fills the float (message, file, summary line, snapshot); a hex word that is no object says so | — |
 | `hover-auth-curl` | — | a link to a host named in `links.auth` through the real lib.nvim curl transport, `curl` a recording stand-in: `-K` (the credential on stdin), the token nowhere on the command line; a link to another host without `-K` | a real host behind a credential |
 | `hover-web-pdf-download` | — | a link whose page fetch (stub) answers `application/pdf`: one `curl -o` download (stand-in) with `--globoff` and the PDF Accept header; the stand-in writes nothing and the hover says the document did not download | a real PDF's first page (pdftoppm, an image provider) |
@@ -92,7 +93,7 @@ is about that module specifically, as opposed to the module merely being
 
 | Module | Spec | Notes |
 | --- | --- | --- |
-| `bare_git.lua` | `bare_git_spec.lua` | |
+| `bare_git.lua` | `bare_git_spec.lua`, `git_spec.lua` | the form alone; what git says about it |
 | `bare_path.lua` | `bare_path_spec.lua`, `underscore_path_spec.lua` | |
 | `bare_url.lua` | `bare_url_spec.lua` | added by the 2026-09-18 audit (see below) |
 | `bindings/autocmds.lua` | `registry_spec.lua` | `attach`/`anything_to_show`/`detach_all` all directly exercised, including that a wiped buffer and `detach_all` take back the records and the group (`taking it back`) |
@@ -108,6 +109,7 @@ is about that module specifically, as opposed to the module merely being
 | `init.lua` (`ocr`) | `ocr_spec.lua` | `:Hover ocr` / `gO` on a real float: the answers that never reach images.nvim (no hover, no picture) and the key borrow; the OCR itself is images.nvim's |
 | `float.lua` | `registry_spec.lua`, `resize_spec.lua`, `zen_spec.lua`, `zoom_spec.lua`, `video_spec.lua` | the most heavily exercised module in the suite; every sizing/positioning path is driven through a real float |
 | `formats.lua` | `video_spec.lua` | data table + three lookups; no dedicated file needed |
+| `git_batch.lua` | `git_batch_spec.lua` | real git; the end with a killed Neovim included |
 | `health.lua` | `health_spec.lua` | added by the 2026-09-18 audit — had zero coverage before it; see below |
 | `init.lua` | nearly every spec, `late_answer_spec.lua`, `position_then_target_spec.lua`, `line_rerender_spec.lua` | `require("hover")` is the plugin's own public surface; exercised end to end throughout |
 | `linkcache.lua` | `linkcache_spec.lua` | driven through `preview.url.fetch` with `lib.nvim.net.curl` stubbed; "a new session" is the in-memory stores dropped with the directory left standing |
@@ -116,7 +118,7 @@ is about that module specifically, as opposed to the module merely being
 | `preview/align_win.lua` | `align_win_spec.lua` | only that it asks `preview.monitor` without waiting and starts the script after the answer; the OS scripts stay excluded, see below |
 | `preview/binary.lua` | `binary_spec.lua` | added by the 2026-09-18 audit |
 | `preview/external.lua` | `external_spec.lua` | |
-| `preview/git.lua` | `git_spec.lua` | added by the 2026-09-18 audit |
+| `preview/git.lua` | `git_spec.lua` | real git in temporary repositories (`git_fixture.lua`) |
 | `preview/media.lua` | `resize_spec.lua`, `zoom_spec.lua`, `window_spec.lua`, `office_spec.lua` (stubbed), `bmp_topdown_spec.lua` | |
 | `preview/monitor.lua` | `monitor_spec.lua` | added by the 2026-09-18 audit; `M.detect_async` (no `wait()`, answer on the main loop) since 2026-11-21; the OS scripts themselves are excluded, see below |
 | `preview/office.lua` | `office_spec.lua` | added by the 2026-09-18 audit — the module exported `M.reset()` with a doc comment saying it exists for tests, and had none |
