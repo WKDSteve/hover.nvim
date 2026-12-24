@@ -127,6 +127,31 @@ return {
       expect = [[_G.eq(vim.fn.maparg("o", "n"), _G.before.o)]],
       note = "the key is free again",
     },
+    {
+      lua = [[vim.api.nvim_win_set_cursor(0, { 60, 0 }); vim.cmd("normal! zt"); vim.cmd.redraw()
+      _G.reported = {}
+      vim.api.nvim_create_autocmd({ "CursorMoved", "WinScrolled" }, {
+        callback = function(a) _G.reported[a.event] = true end,
+      })]],
+      note = "far down in the note, with a record of what Neovim reports",
+    },
+    { wait = [[_G.reported.CursorMoved]], note = "that move is reported" },
+    {
+      lua = [[_G.reported = {}
+      vim.api.nvim_win_set_cursor(0, { 1, 5 })
+      require("hover").show({ force = true })]],
+      note = "a key that goes to the path and shows the hover at once",
+    },
+    {
+      wait = [[_G.reported.CursorMoved and _G.reported.WinScrolled]],
+      note = "the move and the scroll are reported when the float is already open",
+    },
+    {
+      expect = [[_G.float() ~= nil and _G.has(_G.float_text(), "guide.md")]],
+      note = "and leave it open",
+    },
+    { keys = "$", note = "a move from there" },
+    { wait = [[_G.float() == nil]], note = "takes it" },
   },
   judge = {
     "The open folder reads as a tree: api with client.md and server.md indented under it, then img, then guide.md",

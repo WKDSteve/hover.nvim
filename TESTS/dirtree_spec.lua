@@ -520,6 +520,7 @@ describe("hover.preview.dirtree", function()
 
       ---What a cursor move does to the float.
       local function move_away()
+        vim.api.nvim_win_set_cursor(win, { 1, 0 })
         vim.api.nvim_exec_autocmds("CursorMoved", { modeline = false })
       end
 
