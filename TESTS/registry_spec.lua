@@ -277,13 +277,19 @@ describe("attaching", function()
     -- hover.nvim can be installed with none of its contributors, so a user
     -- must not pay for an autocmd that wakes on every CursorHold to find it
     -- has nothing to say.
-    config.setup({ paths = { enabled = false } })
+    config.setup({ paths = { enabled = false }, git = { auto = false } })
     autocmds.attach(buf)
     assert.equals(0, hover_autocmds(buf))
   end)
 
   it("attaches for bare paths alone, which need no plugin at all", function()
     config.setup({ paths = { enabled = true } })
+    autocmds.attach(buf)
+    assert.is_true(hover_autocmds(buf) > 0)
+  end)
+
+  it("attaches for commit ids alone", function()
+    config.setup({ paths = { enabled = false } })
     autocmds.attach(buf)
     assert.is_true(hover_autocmds(buf) > 0)
   end)
@@ -763,11 +769,11 @@ describe("a position preview, end to end", function()
   it("counts as something that could answer, so the trigger is installed", function()
     -- Without this the class would be registered, switched on, and never
     -- called: `paths.enabled = false` and no source means no CursorHold.
-    config.setup({ paths = { enabled = false } })
+    config.setup({ paths = { enabled = false }, git = { auto = false } })
     assert.is_false(autocmds.anything_to_show())
     always("something")
     assert.is_true(autocmds.anything_to_show())
-    config.setup({ paths = { enabled = false }, positions = false })
+    config.setup({ paths = { enabled = false }, git = { auto = false }, positions = false })
     assert.is_false(autocmds.anything_to_show())
   end)
 end)
@@ -1194,7 +1200,7 @@ describe("a contribution that answers only on request", function()
   it("does not count as something that could answer", function()
     -- Otherwise the trigger is installed for a buffer where nothing can ever
     -- answer it: it wakes, asks nobody, and sleeps again, forever.
-    config.setup({ paths = { enabled = false } })
+    config.setup({ paths = { enabled = false }, git = { auto = false } })
     registry.register("p", {
       sources = { { fn = function() end, on_request = true } },
       positions = { { fn = function() end, on_request = true } },
@@ -1293,7 +1299,7 @@ describe("a force-only contribution, reached through hover.show", function()
   it("still does not earn the buffer a CursorHold", function()
     -- The fix must not buy reachability by installing a trigger that can
     -- only ever wake, ask nobody, and sleep again.
-    config.setup({ paths = { enabled = false } })
+    config.setup({ paths = { enabled = false }, git = { auto = false } })
     only_on_request()
     assert.is_false(registry.has_positions())
     assert.is_false(autocmds.anything_to_show())

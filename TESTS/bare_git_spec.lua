@@ -2,19 +2,8 @@
 -- The test body is the guard; see the note in TESTS/bare_path_spec.lua
 -- (`LLS-42`).
 
--- TESTS/bare_git_spec.lua -- the object-id shape test, and the one property
--- that matters more than any of it: this class never rides the automatic
--- trigger.
---
--- Measured on this machine, a git start costs ~41 ms and a miss costs the
--- same as a hit -- there is no cheap way to ask whether a hex string is an
--- object. The bare-path pipeline was reworked in this repository because a
--- miss there cost 13 ms. Three times that, on a trigger that fires after
--- every keystroke followed by quiet, would be a stutter rather than a
--- feature, so the whole class hangs off `show({ force = true })`.
---
--- The shape test is what keeps even the explicit ask cheap for ordinary text,
--- and it is pure: no process, no repository, no buffer.
+-- TESTS/bare_git_spec.lua -- reading a commit id out of a line, by form alone: no process, no repository. What git
+-- says about it, and when the trigger asks, is TESTS/git_spec.lua.
 
 local bare_git = require("hover.bare_git")
 
@@ -68,54 +57,41 @@ describe("bare_git.hex_run_at", function()
   end)
 end)
 
-describe("bare_git and the trigger", function()
-  local api = vim.api
-  local hover = require("hover")
-  local win, prev_buf, buf, asked
+describe("bare_git.ref_at", function()
+  local sha = "a1b2c3d4"
 
-  before_each(function()
-    require("hover.config").reset()
-    vim.g.hover_disable = nil
-    win = api.nvim_get_current_win()
-    prev_buf = api.nvim_win_get_buf(win)
-    buf = api.nvim_create_buf(true, false)
-    api.nvim_win_set_buf(win, buf)
-    api.nvim_buf_set_lines(buf, 0, -1, false, { "fixes bba2064 in the resolver" })
-    api.nvim_win_set_cursor(win, { 1, 8 })
-
-    -- Count the asks rather than time them: "was git started" is the
-    -- property, and a timing assertion in a spec is a flaky test waiting to
-    -- happen.
-    asked = 0
-    local real = vim.system
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function(cmd, ...)
-      if type(cmd) == "table" and cmd[1] == "git" then
-        asked = asked + 1
-      end
-      return real(cmd, ...)
+  it("reads the same reference asked for or not, with its repository", function()
+    for _, force in ipairs({ false, true }) do
+      assert.same({ sha = sha }, bare_git.ref_at("in " .. sha .. ".", 5, { force = force }))
+      assert.same(
+        { sha = sha, repo = "tool.nvim" },
+        bare_git.ref_at("in tool.nvim@" .. sha, 5, { force = force })
+      )
+      assert.same(
+        { sha = "1234567", repo = "tool", to = "deadbeef" },
+        bare_git.ref_at("tool@1234567..deadbeef", 0, { force = force })
+      )
     end
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system_real = real
   end)
 
-  after_each(function()
-    vim.system = vim.system_real
-    vim.system_real = nil
-    hover.hide()
-    pcall(api.nvim_win_set_buf, win, prev_buf)
-    pcall(api.nvim_buf_delete, buf, { force = true })
-    require("hover.config").reset()
-    vim.g.hover_disable = nil
+  it("reads a doubtful one only when asked", function()
+    for line, col in pairs({
+      ["the deadbeef word"] = 6,
+      ["#" .. sha] = 3,
+      ["x/" .. sha .. "/y"] = 4,
+      [sha .. "..b1b2c3d4"] = 2,
+    }) do
+      assert.is_nil(bare_git.ref_at(line, col), line)
+      assert.is_table(bare_git.ref_at(line, col, { force = true }), line)
+    end
   end)
 
-  it("never starts git on the automatic trigger", function()
-    hover.show()
-    assert.equals(0, asked)
-  end)
-
-  it("starts git when the request is explicit", function()
-    hover.show({ force = true })
-    assert.is_true(asked > 0)
+  it("does not take an option or a path for a repository", function()
+    for _, line in ipairs({ "--upload-pack@" .. sha, "../x@" .. sha, "..@" .. sha }) do
+      for col = 0, #line - 1 do
+        local ref = bare_git.ref_at(line, col, { force = true })
+        assert.is_nil(ref and ref.repo and ref.repo:find("^[.-]"), line)
+      end
+    end
   end)
 end)

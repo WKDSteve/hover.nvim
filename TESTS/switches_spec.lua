@@ -41,6 +41,7 @@ describe("hover.switches", function()
       "missing",
       "notify",
       "code",
+      "commits",
       "positions",
       "images",
       "office",
@@ -652,10 +653,11 @@ describe("auto_hover, the third axis", function()
     end
   end)
 
-  it("opens pictures and pages by itself, and nothing else", function()
+  it("opens pictures, pages and commits by itself, and nothing else", function()
     local defaults = config.auto_hover()
     assert.is_true(defaults.image)
     assert.is_true(defaults.pdf)
+    assert.is_true(defaults.git)
     assert.is_false(defaults.file)
     assert.is_false(defaults.position)
   end)

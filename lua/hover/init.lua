@@ -297,7 +297,12 @@ end
 ---@param target Hover.Target
 ---@return string
 local function identity(target)
-  return table.concat({ target.type, target.raw, target.path or "", target.anchor or "" }, "|")
+  -- The repository, for a commit: the same id in another project is another target.
+  local root = target.commit and target.commit.root or nil
+  return table.concat(
+    { target.type, target.raw, target.path or "", target.anchor or "", root },
+    "|"
+  )
 end
 
 --- The target under the cursor in `bufnr`, or nil.
@@ -391,12 +396,10 @@ function M.target_under_cursor(bufnr, opts)
     end
   end
 
-  -- A git object id, and only on an explicit request. Confirming that a hex
-  -- string is an object costs a git start -- 41 ms measured, the same whether
-  -- it hits or misses -- so this class is the one that never rides the
-  -- automatic trigger at all. See `hover.bare_git`.
+  -- A commit id somebody asks about. The automatic trigger reads one too, but
+  -- after the paths, below: a file spelled like an id is that file.
   if force then
-    local git = require("hover.bare_git").under_cursor(bufnr)
+    local git = require("hover.bare_git").under_cursor(bufnr, { force = true })
     if git then
       return git
     end
@@ -404,22 +407,25 @@ function M.target_under_cursor(bufnr, opts)
 
   -- Nothing claimed it: the text may be a path carrying no link syntax at
   -- all. Same target shape, so everything downstream is unchanged.
-  if not (force or config.paths_enabled()) then
-    return nil
+  local path = (force or config.paths_enabled())
+      and require("hover.bare_path").under_cursor(bufnr, {
+        -- Forced, the broken-target marker is wanted: "there is nothing here"
+        -- is the answer someone asking about this exact text came for.
+        missing = force or config.missing_enabled(),
+        -- Forced, the position gate goes too: someone asking about this exact
+        -- text has already said the text is worth asking about, and being told
+        -- "no" because the cursor is inside an expression would be answering a
+        -- question nobody asked.
+        code = force or config.paths_code_enabled(),
+        -- Forced, the resolver runs its full pipeline: the cost is the point of
+        -- asking. See `bare_path.gopath_can_help`.
+        force = force,
+      })
+    or nil
+  if path or force or not config.git_auto() then
+    return path
   end
-  return require("hover.bare_path").under_cursor(bufnr, {
-    -- Forced, the broken-target marker is wanted: "there is nothing here"
-    -- is the answer someone asking about this exact text came for.
-    missing = force or config.missing_enabled(),
-    -- Forced, the position gate goes too: someone asking about this exact
-    -- text has already said the text is worth asking about, and being told
-    -- "no" because the cursor is inside an expression would be answering a
-    -- question nobody asked.
-    code = force or config.paths_code_enabled(),
-    -- Forced, the resolver runs its full pipeline: the cost is the point of
-    -- asking. See `bare_path.gopath_can_help`.
-    force = force,
-  })
+  return require("hover.bare_git").under_cursor(bufnr)
 end
 
 --- Backwards-compatible alias. The framework predates having sources other
@@ -679,6 +685,9 @@ local function build_async(run, emit)
 
   if not provisional.pending then
     emit(provisional)
+    return
+  end
+  if provisional.quiet then
     return
   end
 
@@ -1003,6 +1012,7 @@ local function present(content)
     if content.scroll and type(content.scroll.offset) == "number" then
       _open.offset = content.scroll.offset
     end
+    _open.git_fetch = content.git_fetch
     _open.copy_refused = (content.playback or content.play_window)
         and "a playing video has nothing to copy -- stop it first"
       or content.pending and "still rendering -- copy once it is on screen"
@@ -1130,6 +1140,7 @@ local function present(content)
     -- Only where the listing can do it (filetree.nvim's tree drew it): with the plugin's own scan the
     -- key would be bound to a refusal.
     dir_expand = (dir_browse and _open and _open.dir_expandable) and M.dir_expand or nil,
+    git_fetch = content.git_fetch and M.git_fetch or nil,
     zoom = M.zoom,
     zoomed = ((_open and _open.zoom) or 0) > 0,
     zoomable = can_magnify(_open),
@@ -1181,8 +1192,14 @@ end
 --- other does not show.
 ---@param raw string
 ---@param source string|nil
+---@param found Hover.Source
 ---@return Hover.Target
-local function classify_target(raw, source)
+local function classify_target(raw, source, found)
+  if found.kind == "git" then
+    -- Not a path-like string, which is what `classify` decides about: the
+    -- source already decided.
+    return { type = "git", raw = raw, commit = found.commit }
+  end
   local target = classify.classify(raw, source)
   if target.type == "url" then
     return require("hover.pins").apply(target)
@@ -1237,14 +1254,7 @@ function M.show(opts)
   end
 
   local source = api.nvim_buf_get_name(bufnr)
-  local target
-  if found.kind == "git" then
-    -- Not classified: a hex run is not a path and `classify`'s job is to
-    -- decide what a *path-like string* is. The source already decided.
-    target = { type = "git", raw = found.target }
-  else
-    target = classify_target(found.target, source ~= "" and source or nil)
-  end
+  local target = classify_target(found.target, source ~= "" and source or nil, found)
 
   -- Said only for an explicit request: the trigger passes over a document full
   -- of dead links, and a message per link would be a flood. The float still
@@ -1474,6 +1484,14 @@ function M.show(opts)
     if content and not content.pending and not content.transient then
       cache.put(key, content)
     end
+    if not content and target.type == "git" and not opts.force and not gone(generation) then
+      -- No commit after all, which only git could say. Now that it is known,
+      -- the place is looked at again for whatever else it is.
+      if require("hover.preview.git").nothing_to_say(target.commit) then
+        M.show(opts)
+      end
+      return
+    end
     guarded(content)
   end)
 
@@ -1663,7 +1681,8 @@ function M.why()
       (function()
         local n = api.nvim_buf_get_name(bufnr)
         return n ~= "" and n or nil
-      end)()
+      end)(),
+      found
     )
     say("target: %s (%s, via %s)", found.target, target.type, found.kind or "source")
     if target.pinned then
@@ -1746,6 +1765,13 @@ function M.why()
     say("sources: registered, and none claimed this position.")
   else
     say("sources: none registered. markdown.nvim contributes the link scanner.")
+  end
+
+  local asked = require("hover.bare_git").under_cursor(bufnr, { force = true })
+  if asked and not config.git_auto() then
+    say("commit id: not looked up by itself. `:Hover commits on`, or `:Hover show`.")
+  elseif asked then
+    say("commit id: %s is no commit here, or may be something else. `:Hover show`.", asked.target)
   end
 
   if registry.has_positions() then
@@ -1883,7 +1909,7 @@ local function hand_over(target, what)
     -- it goes the way an unpinned one does, not through the `default` handler
     -- as a `path=` (open.nvim expands `$VAR` in a path, and a query string is
     -- not one).
-    local is_url = target.type == "url" or target.pinned ~= nil
+    local is_url = target.type == "url" or target.type == "git" or target.pinned ~= nil
     local handler = nil
     if not is_url then
       local ok_registry, registry = pcall(require, "open.registry")
@@ -1978,14 +2004,25 @@ function M.open()
   end
 
   local what
+  local commit = target.type == "git"
+      and target.commit
+      and require("hover.preview.git").known(target.commit, true)
+    or nil
+  if commit and commit.status == "local" then
+    local win = _open.win
+    M.hide()
+    return require("hover.preview.git").open(target.commit, win)
+  end
   if target.pinned then
     -- The file is a stand-in; what the reader wants next from a stand-in is
     -- the page it stands in for, and that is the one thing a pin cannot show.
     what = target.pinned.url
   elseif target.type == "url" then
     what = target.url or target.raw
-  elseif target.type == "missing" or target.type == "git" then
-    -- Nothing on disk, or an object id no opener understands.
+  elseif target.type == "git" then
+    -- A commit that is not here has a page on the web, where the remote has one.
+    what = commit and commit.url
+  elseif target.type == "missing" then
     return false
   else
     what = target.path or target.raw
@@ -2024,7 +2061,7 @@ function M.open()
     end
   end
 
-  if target.type == "url" or target.pinned then
+  if target.type == "url" or target.type == "git" or target.pinned then
     return hand_over(target, what)
   end
   -- nil: the question is on screen, and the float goes when the answer is yes
@@ -2353,6 +2390,35 @@ local function rerender(open, target)
       return
     end
     present(content)
+  end)
+  return true
+end
+
+--- Fetch the commit the open hover says is missing, from the remote of its
+--- repository, and show it. Bound to `git_keys.fetch` while there is such a
+--- hover; nothing else here asks a remote for a commit.
+---@return boolean started
+function M.git_fetch()
+  local open = _open
+  local target = open and open.target
+  if not (open and target and target.commit and open.git_fetch and float.win()) then
+    return false
+  end
+  -- Once: the key stays bound until the answer is on screen.
+  open.git_fetch = nil
+  local notify = require("hover.notify")
+  notify.info(("fetching %s from origin …"):format(target.raw))
+  require("hover.preview.git").fetch(target.commit, function(ok, err)
+    if not ok then
+      open.git_fetch = true
+      notify.warn(("%s was not fetched: %s"):format(target.raw, err or "git fetch failed"))
+    elseif open == _open and float.win() and not open.dismissed then
+      -- The reader asked for the answer, however the hover came up.
+      open.requested = true
+      rerender(open, target)
+    else
+      notify.info(("fetched for %s"):format(target.raw))
+    end
   end)
   return true
 end
