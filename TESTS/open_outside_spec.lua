@@ -130,4 +130,32 @@ describe("hover.open without open.nvim", function()
     assert.same({}, seen)
     assert.is_truthy(table.concat(notes, "\n"):find("not allowed", 1, true))
   end)
+
+  it("reports a file: link to a program or another computer", function()
+    local real_ui_open = vim.ui.open
+    local shown = {}
+    vim.ui.open = function(target)
+      shown[#shown + 1] = target
+      return {}
+    end
+    local done, err = pcall(function()
+      for _, os_name in ipairs({ "windows", "wsl", "linux" }) do
+        for _, link in ipairs({ "file:///C:/dir/a.exe", "file://server/share/a.txt" }) do
+          notes = {}
+          local opened, seen = open_target(os_name, link)
+          assert.is_false(opened, os_name .. ": " .. link)
+          assert.same({}, seen)
+          assert.same({}, shown)
+          assert.is_truthy(table.concat(notes, "\n"):find("not opened, the link names", 1, true))
+        end
+      end
+      local opened, seen = open_target("windows", "file:///C:/dir/a.html")
+      assert.is_true(opened, "a document is opened")
+      assert.equals(1, #seen)
+    end)
+    vim.ui.open = real_ui_open
+    if not done then
+      error(err, 0)
+    end
+  end)
 end)
