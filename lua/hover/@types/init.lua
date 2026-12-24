@@ -318,6 +318,8 @@
 ---@field keys? Hover.BoundKey[] # Keys borrowed for as long as this float is up.
 ---@field play? boolean # The transport key has been pressed on this video hover: the next render builds the playing view (an inline run, or a handoff to an mpv window) rather than the still. Cleared when the window player is stopped.
 ---@field win? integer # The window `show()` was triggered from. A directory hover's "open" opens a file here rather than wherever the cursor happens to be by the time a key is pressed -- the float itself is never a candidate, being `focusable = false`.
+---@field at? integer[] # Where the reader stood when this hover was asked for: window, buffer, line, column. A late answer for a hover that is not on screen yet is dropped when they stand elsewhere.
+---@field dismissed? boolean # The float of this hover closed itself (a cursor move): an answer still on its way does not open it again.
 ---@field dir_dir? string # The directory currently browsed, once a target has resolved to one. Distinct from `target.path`, which only ever names where the hover *started*: descending into a subdirectory rewrites this without reclassifying anything.
 ---@field dir_entries? Hover.DirEntry[] # This directory's rendered entries, copied from the content that built it -- see `Hover.Content.dir_entries`.
 ---@field dir_expanded? string[] # The folders of this directory hover the reader opened in place. Gone when the hover steps into another directory.
@@ -480,6 +482,7 @@
 ---@field dir_expandable? boolean # A directory preview whose folders can be shown open in place (`opts.dir_expanded`): drawn by filetree.nvim's tree, not by the plugin's own scan.
 ---@field tail_marker? boolean # The last line of `lines` is the truncation marker of a text or directory preview (`…`, `… (N entries)`), not content; `:Hover copy` leaves it out.
 ---@field pending? boolean # Provisional; an async result replaces it (and it is not cached).
+---@field cancel? fun() # With `pending`: ends the process behind it. Called when nobody waits for the answer any more.
 ---@field transient? boolean # Final, and shown, but not cached: built from a kept page whose refresh is still out.
 
 --- One child of a browsed directory. Deliberately the only shape

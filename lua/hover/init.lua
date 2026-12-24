@@ -66,6 +66,50 @@ local _open = nil
 ---@type string|nil Identity of a target dismissed by `M.dismiss`, until the cursor leaves it.
 local _suppressed = nil
 
+---@type fun()|nil Ends the process behind the preview being made, where the previewer offers that.
+local _cancel = nil
+
+---@internal
+--- End the process nobody waits for any more.
+local function cancel_running()
+  local cancel = _cancel
+  _cancel = nil
+  if cancel then
+    pcall(cancel)
+  end
+end
+
+---@internal
+--- A new preview begins, or none: whatever is still being made for the last one is out of date.
+local function next_generation()
+  _generation = _generation + 1
+  cancel_running()
+end
+
+---@internal
+--- Where the reader stands.
+---@return integer[]
+local function where()
+  local win = api.nvim_get_current_win()
+  local pos = api.nvim_win_get_cursor(win)
+  return { win, api.nvim_win_get_buf(win), pos[1], pos[2] }
+end
+
+---@internal
+--- Whether an answer asked for under `generation` comes too late: another preview was asked for or the hover was
+--- hidden, the float closed itself (a cursor move), or the reader went away before there was a float to close.
+---@param generation integer
+---@return boolean
+local function gone(generation)
+  if generation ~= _generation then
+    return true
+  end
+  if not _open or float.win() then
+    return false
+  end
+  return _open.dismissed == true or (_open.at ~= nil and not vim.deep_equal(_open.at, where()))
+end
+
 ---@type number What one resize step multiplies the float's box by.
 --- 1.25 rather than 1.5: measured against a real Neovim on 2026-09-02, a
 --- 210x55 terminal has room for five steps at this size (71x20 cells of
@@ -616,7 +660,10 @@ local function build_async(run, emit)
 
   local provisional = run(function(content)
     settled = true
-    if generation ~= _generation then
+    if generation == _generation then
+      _cancel = nil
+    end
+    if gone(generation) then
       return
     end
     emit(content)
@@ -626,13 +673,17 @@ local function build_async(run, emit)
     return
   end
 
+  if not settled and generation == _generation then
+    _cancel, provisional.cancel = provisional.cancel, nil
+  end
+
   if not provisional.pending then
     emit(provisional)
     return
   end
 
   vim.defer_fn(function()
-    if settled or generation ~= _generation then
+    if settled or gone(generation) then
       return
     end
     emit(provisional)
@@ -730,7 +781,7 @@ BUILDERS.url = function(target, _, opts, emit)
     end, emit)
   elseif opts.url_fetch then
     build_async(function(on_result)
-      url.fetch(target, opts, function(content)
+      local cancel = url.fetch(target, opts, function(content)
         -- curl's exit lands in a fast event context, where opening a
         -- window is not allowed.
         vim.schedule(function()
@@ -741,7 +792,7 @@ BUILDERS.url = function(target, _, opts, emit)
       -- beats it shows the status line and nothing else, and one that does
       -- not still leaves something on screen instead of a wait that looks
       -- like the hover simply failing.
-      return vim.tbl_extend("force", url.offline(target), { pending = true })
+      return vim.tbl_extend("force", url.offline(target), { pending = true, cancel = cancel })
     end, emit)
   else
     emit(url.offline(target))
@@ -961,6 +1012,7 @@ local function present(content)
   local c = config.get()
   local max_width, max_height = box()
 
+  local mine = _open
   float.open(content.lines, {
     title = content.title,
     filetype = content.filetype,
@@ -977,7 +1029,17 @@ local function present(content)
     -- borrowed would stay bound until the next trigger -- up to 'updatetime'
     -- in which `q` records no macro and `<Esc>` does nothing, long after the
     -- float they belonged to is gone.
-    on_close = keys.release,
+    -- And an answer still on its way would open it again, wherever the cursor is by then. Not a new generation: the
+    -- same target asked for again takes up the work that is still running for it (see `M.show`).
+    on_close = function()
+      keys.release()
+      if mine then
+        mine.dismissed = true
+      end
+      if mine == _open then
+        cancel_running()
+      end
+    end,
   })
 
   -- **Re-applied, because `float.open` closes and reopens the window.** The
@@ -1337,7 +1399,7 @@ function M.show(opts)
   -- state: it either matches or it does not, there is nothing to leak.
   -- A position hover has no `target`: whatever follows it is a new one.
   if opts.force or not (_open and _open.target) or identity(target) ~= identity(_open.target) then
-    _generation = _generation + 1
+    next_generation()
   end
   local generation = _generation
 
@@ -1362,6 +1424,7 @@ function M.show(opts)
     -- `nvim_get_current_win()` again at open-time would be reading the same
     -- answer through one more layer of "probably".
     win = api.nvim_get_current_win(),
+    at = where(),
     offset = 0,
     page = 1,
     requested = opts.force == true or nil,
@@ -1396,7 +1459,7 @@ function M.show(opts)
 
   ---@param content Hover.Content|nil
   local function guarded(content)
-    if generation ~= _generation then
+    if gone(generation) then
       return
     end
     present(content)
@@ -1477,7 +1540,7 @@ function M.show_position(bufnr, opts)
     end
   end
 
-  _generation = _generation + 1
+  next_generation()
   keys.release()
   -- No `target` field: that absence is what `scroll` and `identity` read to
   -- tell the two kinds apart, rather than a flag either could forget to set.
@@ -1540,7 +1603,7 @@ function M.next_position()
   end
 
   local id = table.concat({ "position", name or "?", _open.bufnr, _open.row }, "|")
-  _generation = _generation + 1
+  next_generation()
   keys.release()
   _open = {
     position = id,
@@ -2149,11 +2212,11 @@ function M.scroll(delta)
 
   -- Bypass the cache: it is keyed by target identity, not by position, so a
   -- cached entry would answer with the page the hover already shows.
-  _generation = _generation + 1
+  next_generation()
   local generation = _generation
 
   build(target, _open.bufnr, preview_opts, function(content)
-    if generation ~= _generation or not content or content.pending then
+    if gone(generation) or not content or content.pending then
       return
     end
     -- Paged past the last PDF page: step back and leave what is on screen.
@@ -2231,11 +2294,11 @@ function M.resize(delta)
 
   -- Bypass the cache, for the same reason `scroll` does: it is keyed by what
   -- a target is, not by how large it is being shown.
-  _generation = _generation + 1
+  next_generation()
   local generation = _generation
 
   build(target, _open.bufnr, preview_opts, function(content)
-    if generation ~= _generation or not content or content.pending then
+    if gone(generation) or not content or content.pending then
       return
     end
     local w, h = float.size_for(content.lines, {
@@ -2283,10 +2346,10 @@ end
 ---@param target Hover.Target
 ---@return boolean
 local function rerender(open, target)
-  _generation = _generation + 1
+  next_generation()
   local generation = _generation
   build(target, open.bufnr, current_preview_opts(), function(content)
-    if generation ~= _generation or not content then
+    if gone(generation) or not content then
       return
     end
     present(content)
@@ -2751,7 +2814,7 @@ function M.hide()
   end
   keys.release()
   _open = nil
-  _generation = _generation + 1
+  next_generation()
   float.close()
 end
 

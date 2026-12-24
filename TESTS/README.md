@@ -110,7 +110,7 @@ is about that module specifically, as opposed to the module merely being
 | `float.lua` | `registry_spec.lua`, `resize_spec.lua`, `zen_spec.lua`, `zoom_spec.lua`, `video_spec.lua` | the most heavily exercised module in the suite; every sizing/positioning path is driven through a real float |
 | `formats.lua` | `video_spec.lua` | data table + three lookups; no dedicated file needed |
 | `health.lua` | `health_spec.lua` | added by the 2026-09-18 audit — had zero coverage before it; see below |
-| `init.lua` | nearly every spec, `position_then_target_spec.lua`, `line_rerender_spec.lua` | `require("hover")` is the plugin's own public surface; exercised end to end throughout |
+| `init.lua` | nearly every spec, `late_answer_spec.lua`, `position_then_target_spec.lua`, `line_rerender_spec.lua` | `require("hover")` is the plugin's own public surface; exercised end to end throughout |
 | `linkcache.lua` | `linkcache_spec.lua` | driven through `preview.url.fetch` with `lib.nvim.net.curl` stubbed; "a new session" is the in-memory stores dropped with the directory left standing |
 | `notify.lua` | — | a one-line re-export of `lib.nvim.notify`; nothing of its own to test |
 | `persist.lua` | `persist_spec.lua` | |
