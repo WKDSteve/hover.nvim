@@ -23,7 +23,7 @@ plugin manager before anything else.
 
 `:Hover why` is the sharper tool whenever a hover fails to appear for one specific thing
 rather than for everything — it names the gate that declined, instead of leaving you to
-guess between thirteen switches, a mode and a target type.
+guess between fourteen switches, a mode and a target type.
 
 ## Acting on the float on screen
 
@@ -53,7 +53,7 @@ be tried rather than decided.
 | `:Hover copy` | copy what the float shows. A text hover's lines — the float's own, so a scrolled preview gives what it scrolled to, without the title and without a trailing `…` marker — go into the unnamed register and onto the clipboard. A drawn hover (picture, page screenshot, PDF page, zoomed or not) is copied as the very picture on screen into `stdpath("cache")/hover.nvim/copies`, and only its **path** goes into the registers: the picture itself is never put on the clipboard. Copies are kept for seven days. A playing video and a preview still rendering decline with a message. The same thing the borrowed `Y` does. The float cannot be entered (`focusable = false`), so this is the way to take anything out of it — see [COPY.md](FEATURES/COPY.md) |
 | `:Hover ocr` | read the text out of the picture the float shows — an image, the PDF page, the zoomed crop — with images.nvim's OCR (tesseract); the text opens in a scratch split. Bound to `gO` (`ocr_keys.ocr`). A hover with no picture, or a machine without images.nvim or tesseract, answers with one line |
 | `:Hover dashboard` | the mode, every switch and what opens by itself — as a board where `<CR>` toggles the row under the cursor, `?` lists its keys, and every row carries the command that acts on it. One message where lib.nvim has no UI kit |
-| `:Hover links cache [show\|clear]` | the pages kept on disk for [`links.cache`](configuration.md#the-thirteen-switches) (see [LINKCACHE.md](FEATURES/LINKCACHE.md)): how many, and where — or delete them all. Omitted, show. Its own route rather than a switch, because the switches drop what the *session* holds and a kept page exists to outlive exactly that |
+| `:Hover links cache [show\|clear]` | the pages kept on disk for [`links.cache`](configuration.md#the-fourteen-switches) (see [LINKCACHE.md](FEATURES/LINKCACHE.md)): how many, and where — or delete them all. Omitted, show. Its own route rather than a switch, because the switches drop what the *session* holds and a kept page exists to outlive exactly that |
 
 Whatever this board shows survives a restart when [`persist = true`](configuration.md#persisting-runtime-changes)
 is set — it is written on `VimLeavePre` and read back the next time `enable()` runs.
@@ -63,7 +63,7 @@ The type names `:Hover auto` takes are `image`, `pdf`, `office`, `markdown`, `fi
 about the place the cursor is in. See
 [configuration.md](configuration.md#what-opens-by-itself).
 
-## The thirteen switches
+## The fourteen switches
 
 | Command | Does |
 | --- | --- |
@@ -77,6 +77,7 @@ about the place the cursor is in. See
 | `:Hover paths missing [on\|off\|toggle]` | whether a path resolving to nothing is marked broken |
 | `:Hover paths missing notify [on\|off\|toggle]` | whether an explicit request on a broken target also sends a message (resolved path and base folder); never from the automatic trigger |
 | `:Hover paths code [on\|off\|toggle]` | whether a bare path hovers inside executable code, not just comments and strings. Implies `paths on` |
+| `:Hover commits [on\|off\|toggle]` | whether resting on a commit id looks it up; `:Hover show` always does. See [COMMITS.md](FEATURES/COMMITS.md) |
 | `:Hover positions [on\|off\|toggle]` | whether a registered plugin may answer for a cursor position that points at nothing |
 | `:Hover images [on\|off\|toggle]` | whether pictures are drawn into the float, or described |
 | `:Hover office [on\|off\|toggle]` | whether office documents render through a PDF |
@@ -96,12 +97,12 @@ later. Every change also drops the preview cache, which is keyed by what a targe
 rather than by how it was rendered.
 
 Their configured counterparts, and what each one costs when it is on, are in
-[configuration.md](configuration.md#the-thirteen-switches); why the defaults fall where they
+[configuration.md](configuration.md#the-fourteen-switches); why the defaults fall where they
 do is in [FEATURES/QUIET.md](FEATURES/QUIET.md).
 
 | Summary | Names |
 | --- | --- |
-| Thirteen runtime switches | `links`, `links web`, `links web fetch`, `links web fetch pdf`, `links web shot`, `links web shot eager`, `paths`, `paths missing`, `paths missing notify`, `paths code`, `positions`, `images`, `office` |
+| Fourteen runtime switches | `links`, `links web`, `links web fetch`, `links web fetch pdf`, `links web shot`, `links web shot eager`, `paths`, `paths missing`, `paths missing notify`, `paths code`, `commits`, `positions`, `images`, `office` |
 
 ---
 
