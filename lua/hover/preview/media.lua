@@ -144,7 +144,12 @@ local function dimensions(path)
         + byte(head, offset + 2) * 0x10000
         + byte(head, offset + 3) * 0x1000000
     end
-    return le32(19), le32(23)
+    local width, height = le32(19), le32(23)
+    -- Negative means the rows are stored top-down, not a different size.
+    if height >= 0x80000000 then
+      height = 0x100000000 - height
+    end
+    return width, height
   end
 
   -- JPEG: SOI, then a segment chain.
