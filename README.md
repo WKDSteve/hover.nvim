@@ -61,6 +61,10 @@ written as plain text — and a small float shows what it points at.
 > whom, and what degrades when each one is absent.
 > [lib.nvim](https://github.com/WKDSteve/lib.nvim) is the one **hard** dependency.
 
+> **tasks.nvim** (optional): on a task id (`<area>/<slug>`) or a group symbol (`[[group/<name>]]`) the hover shows
+> title, status and file of every place it names, the same ones a jump goes to. Without tasks.nvim nothing is added; it is
+> not a dependency in the plugin spec.
+
 ---
 
 ## Documentation

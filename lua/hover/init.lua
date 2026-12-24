@@ -224,6 +224,7 @@ function M.enable(opts)
   if not config.is_enabled() then
     return
   end
+  require("hover.tasks").setup()
   keys.setup()
   require("hover.bindings.autocmds").enable()
 end
