@@ -1918,6 +1918,21 @@ function M.open()
     end
   end
 
+  if vim.fn.has("win32") == 1 or vim.fn.has("wsl") == 1 then
+    -- The default command of `vim.ui.open` reads the target as command text there. The target comes from a
+    -- document, so the handlers of other schemes are left out.
+    local opened, why = require("lib.nvim.cross.open_default")(
+      what,
+      { schemes = { "http", "https", "mailto", "file" } }
+    )
+    if opened then
+      M.hide()
+      return true
+    end
+    require("hover.notify").warn(("cannot open %s: %s"):format(what, why or "no opener"))
+    return false
+  end
+
   if type(vim.ui.open) == "function" then
     -- `vim.ui.open` reports failure by *returning* `nil, errmsg` rather than
     -- raising, so `pcall`'s own success flag says nothing about whether it
