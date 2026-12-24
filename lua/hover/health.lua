@@ -49,6 +49,22 @@ local function soft(module, entry, what)
 end
 
 ---@internal
+--- filetree.nvim draws the listing of a directory hover when it is loaded. Asked without
+--- loading it: `hover.preview.dirtree` never loads it either.
+---@return nil
+local function filetree_listing()
+  local ok, req = pcall(require, "lib.nvim.require")
+  if ok and req.installed and req.installed("filetree", { repo = "filetree.nvim" }) then
+    health.ok("filetree: available (lists a directory hover once it is loaded)")
+  else
+    health.info(
+      "filetree: not installed -- a directory hover uses the plain listing of hover.nvim, "
+        .. "without the icons and folded folder chains of the tree"
+    )
+  end
+end
+
+---@internal
 --- What one contributor registered, in words -- "2 sources, 1 preview".
 ---
 --- Spelled out rather than tabulated because the question behind it is a
@@ -635,6 +651,7 @@ function M.check()
   soft("pdfport", "render_page", "a PDF shows its size, not its first page")
   soft("media", "frame", "a video shows its size, not a still from it")
   soft("gopath.resolve", "resolve_at_cursor", "truncated paths (`...nvim/init.lua`) do not resolve")
+  filetree_listing()
   soft(
     "ui.kit",
     nil,

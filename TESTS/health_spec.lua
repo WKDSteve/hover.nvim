@@ -173,6 +173,33 @@ describe("hover.health, the hard dependency", function()
   )
 end)
 
+describe("hover.health, filetree.nvim", function()
+  it("has its line, and asking does not load the plugin", function()
+    local req = require("lib.nvim.require")
+    local real, there = req.installed, false
+    req.installed = function()
+      return there
+    end
+
+    local calls, restore = fake_health()
+    local ok_absent = pcall(health.check)
+    restore()
+    assert.is_true(ok_absent)
+    assert.is_true(any_contains(calls.info, "filetree: not installed"))
+
+    there = true
+    local loaded_before = package.loaded["filetree"]
+    calls, restore = fake_health()
+    local ok_present = pcall(health.check)
+    restore()
+    req.installed = real
+
+    assert.is_true(ok_present)
+    assert.is_true(any_contains(calls.ok, "filetree: available"))
+    assert.are.equal(loaded_before, package.loaded["filetree"])
+  end)
+end)
+
 describe("hover.health, configuration diagnostics", function()
   local real_mouse
 
