@@ -1335,7 +1335,8 @@ function M.show(opts)
   -- silent no-op -- worse than the original bug, and permanent rather than
   -- "until you leave and come back". A generation number has no such stuck
   -- state: it either matches or it does not, there is nothing to leak.
-  if opts.force or not _open or identity(target) ~= identity(_open.target) then
+  -- A position hover has no `target`: whatever follows it is a new one.
+  if opts.force or not (_open and _open.target) or identity(target) ~= identity(_open.target) then
     _generation = _generation + 1
   end
   local generation = _generation
