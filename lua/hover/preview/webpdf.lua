@@ -364,6 +364,12 @@ function M.preview(target, response, opts, on_result)
     "curl",
     "-sSL",
     "--globoff",
+    -- A server may redirect to `ftp://`; only http(s) is followed, as the
+    -- fetch that led here does.
+    "--proto",
+    "=http,https",
+    "--proto-redir",
+    "=http,https",
     "--max-filesize",
     tostring(cap),
     "--max-time",
