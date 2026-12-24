@@ -191,6 +191,30 @@ describe("hover.open without open.nvim", function()
     assert.same({ URL }, given)
   end)
 
+  it("keeps the float when open.nvim opened nothing, and says nothing beside it", function()
+    local answer = false
+    package.loaded["open"] = {
+      open = function()
+        return answer, "xdg-open not found"
+      end,
+    }
+    require("hover.bindings.usrcmds").setup()
+    assert.is_false((open_target("linux", URL)))
+    assert.is_not_nil(require("hover.float").win())
+    notes = {}
+    local seen = started("linux", function()
+      vim.cmd("Hover open")
+    end)
+    assert.same({}, seen)
+    assert.same({}, notes)
+    -- nil: its picker is on screen
+    answer = nil
+    assert.is_true(hover.open())
+    assert.is_nil(require("hover.float").win())
+    vim.cmd("Hover open")
+    assert.is_truthy(table.concat(notes, "\n"):find("no hover to open", 1, true))
+  end)
+
   it("reports a file: link to a program or another computer", function()
     local real_ui_open = vim.ui.open
     local shown = {}

@@ -1928,8 +1928,13 @@ local function hand_over(target, what)
         handler = "default"
       end
     end
-    local ok_call = pcall(open.open, handler, is_url and what or ("path=" .. what))
+    local ok_call, opened = pcall(open.open, handler, is_url and what or ("path=" .. what))
     if ok_call then
+      -- `false` is a handler that opened nothing and has said why (no opener on this machine). The float stays, and
+      -- no second opener is tried behind that message. Anything else, `nil` included (its picker is up), is done.
+      if opened == false then
+        return false
+      end
       M.hide()
       return true
     end
@@ -1986,10 +1991,12 @@ end
 --- position preview has no target at all -- it is a fact about a line. Both
 --- decline rather than guessing.
 ---@return boolean opened
+---@return string|nil reason why not, where nothing has said it yet
 function M.open()
   if not (_open and float.win()) then
-    return false
+    return false, "no hover to open"
   end
+  local nothing = "this hover shows nothing that opens"
 
   -- A directory hover shows a mini filetree, not one target: "open what this
   -- float is showing" means the *selected* entry, not the directory itself --
@@ -2004,7 +2011,7 @@ function M.open()
   local target = _open.target
   if not target then
     -- A position preview: content about a place, not about a thing.
-    return false
+    return false, nothing
   end
 
   local what
@@ -2027,12 +2034,12 @@ function M.open()
     -- A commit that is not here has a page on the web, where the remote has one.
     what = commit and commit.url
   elseif target.type == "missing" then
-    return false
+    return false, nothing
   else
     what = target.path or target.raw
   end
   if type(what) ~= "string" or what == "" then
-    return false
+    return false, nothing
   end
 
   -- A media file goes to `media.play` first **only when a player is actually
