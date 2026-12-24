@@ -365,8 +365,13 @@ function M.routes()
       desc = "Open what the hover is showing, in whatever handles it outside Neovim",
       run = function()
         local h = hover()
-        if type(h.open) ~= "function" or not h.open() then
-          require("hover.notify").info("no hover to open")
+        if type(h.open) ~= "function" then
+          return
+        end
+        local opened, reason = h.open()
+        -- Without a reason the opener has already said what went wrong.
+        if not opened and reason then
+          require("hover.notify").info(reason)
         end
       end,
     },
