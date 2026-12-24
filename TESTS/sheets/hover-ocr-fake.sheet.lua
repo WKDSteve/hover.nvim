@@ -73,8 +73,15 @@ return {
     { wait = [[_G.float() == nil]] },
 
     {
-      lua = [[vim.env.PATH = _G.root; require("images.ocr").clear(); _G.forget()]],
-      note = "tesseract gone",
+      lua = [[vim.env.PATH = _G.root
+      -- images.nvim looks into the install folder of the Windows installer, too: an installed one is no stand-in
+      local stat = vim.uv.fs_stat
+      vim.uv.fs_stat = function(path, ...)
+        if type(path) == "string" and path:find("Tesseract-OCR", 1, true) then return nil end
+        return stat(path, ...)
+      end
+      require("images.ocr").clear(); _G.forget()]],
+      note = "tesseract gone, from the PATH and from its install folder",
     },
     { keys = "1G05l" },
     { keys = ":Hover show<CR>" },
