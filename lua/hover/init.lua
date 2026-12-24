@@ -1769,7 +1769,10 @@ function M.why()
 
   local asked = require("hover.bare_git").under_cursor(bufnr, { force = true })
   if asked and not config.git_auto() then
-    say("commit id: not looked up by itself. `:Hover commits on`, or `:Hover show`.")
+    say(
+      "commit id: not looked up by itself. `:Hover %s`, or `:Hover show`.",
+      config.auto_hover_for("git") and "commits on" or "auto git"
+    )
   elseif asked then
     say("commit id: %s is no commit here, or may be something else. `:Hover show`.", asked.target)
   end
