@@ -1918,6 +1918,13 @@ function M.open()
     end
   end
 
+  -- The system would run a program where it shows a document, and the link is only text in one.
+  local refused = require("lib.nvim.fs.open.is_program").link(what)
+  if refused then
+    require("hover.notify").warn(("not opened, the link %s: %s"):format(refused, what))
+    return false
+  end
+
   if vim.fn.has("win32") == 1 or vim.fn.has("wsl") == 1 then
     -- The default command of `vim.ui.open` reads the target as command text there. The target comes from a
     -- document, so the handlers of other schemes are left out.

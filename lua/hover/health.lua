@@ -101,6 +101,7 @@ local function check_lib()
     "lib.nvim.bindings.autocmd",
     "lib.nvim.bindings.usercmd.composer",
     "lib.nvim.debounce",
+    "lib.nvim.fs.open.is_program",
     "lib.nvim.image_preview",
     "lib.nvim.net.curl",
     "lib.nvim.notify",
