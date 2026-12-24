@@ -391,6 +391,13 @@ spec's `image` entry still takes effect next session even after you have toggled
 runtime — only `:Hover auto all`/`:Hover auto none` (or a boolean `auto_hover` override)
 touches every type at once.
 
+So a new default reaches you unless the saved state names that type. Commit ids open by
+themselves since `git` joined the default: a saved state with other types in it does not stand
+in the way, a `git` you switched off stays off. A state that names **every** type — after
+`:Hover auto all`/`none`, or written before 2026-09-19, when the whole table was saved — says
+`git = false` like a choice of yours, and nothing in it tells the two apart, so it is kept.
+`:Hover auto git` turns it on, once.
+
 `persist = false` is for the opposite: a session-only override — chasing one broken link
 — that a config edit would be the wrong tool for.
 
