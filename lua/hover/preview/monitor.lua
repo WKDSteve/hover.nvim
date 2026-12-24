@@ -193,6 +193,10 @@ local function parse(result)
   if not result or result.code ~= 0 or type(result.stdout) ~= "string" then
     return nil
   end
+  -- A killed helper reports code 0 and a signal: `... 1920 10` may be half of `1920 1080`.
+  if (result.signal or 0) ~= 0 then
+    return nil
+  end
   local screen, x, y, w, h = result.stdout:match("(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s+(%d+)%s+(%d+)")
   if not x then
     return nil

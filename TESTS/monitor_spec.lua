@@ -182,6 +182,18 @@ describe("hover.preview.monitor.detect_async, never waiting on the helper", func
     assert.is_nil(seen.result)
   end)
 
+  it("answers nil for a helper that a signal ended, whose code is 0", function()
+    local sys = stub_async()
+    local seen = { done = false, result = "unset" }
+    monitor.detect_async(function(result)
+      seen.done, seen.result = true, result
+    end)
+    sys.finish({ code = 0, signal = 9, stdout = "1 1920 0 1920 10" })
+    wait_for(seen)
+    assert.is_true(seen.done)
+    assert.is_nil(seen.result)
+  end)
+
   it("answers nil, once, when vim.system itself throws", function()
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.system = function()
