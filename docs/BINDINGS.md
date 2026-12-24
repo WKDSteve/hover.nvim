@@ -41,6 +41,7 @@ require("hover").setup({ keymaps = { show = false } })
 | --- | --- | --- | --- |
 | `dismiss_keys` | `q`, `<Esc>` | **every** hover | dismiss this hover until the cursor reaches another target |
 | `open_keys` | `gf` | hovers with a target | open what the float is showing, then close it |
+| `git_keys.fetch` | `gF` | a hover about a commit that is not in the repository | fetch from its remote `origin`, then show the commit |
 | `copy_keys.copy` | `Y` | **every** hover | copy what the float shows: its lines into the unnamed register and the clipboard, or the picture on screen (the zoomed crop, the PDF page) as a file whose path goes there |
 | `ocr_keys.ocr` | `gO` | **every** hover | read the text out of the picture on screen with images.nvim's OCR (tesseract) into a scratch split; a hover with no picture says so |
 | `zen_keys.toggle` | `F` | hovers with a target | the float on (almost) the whole editor, and back; pins by default |

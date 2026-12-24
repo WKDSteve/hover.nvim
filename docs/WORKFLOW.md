@@ -38,13 +38,13 @@ Without that key, `manual` is indistinguishable from a broken plugin from the ou
 
 **`auto_hover` is the standing preference; `mode` is the switch for right now.** They
 were one setting until 2026-09-03 and are two because they answer different questions.
-`:Hover auto file` for the session, `auto_hover = { "image", "pdf", "file" }` in your spec
+`:Hover auto file` for the session, `auto_hover = { "image", "pdf", "git", "file" }` in your spec
 for good.
 
 ## When nothing hovers, ask before you guess
 
 `:Hover why` names which gate declined *at this cursor position*, and what to type about
-it. Reach for it first. There are thirteen switches, three modes, eleven target types and a
+it. Reach for it first. There are fourteen switches, three modes, eleven target types and a
 Treesitter scope check, and guessing between them is a bad use of anyone's afternoon.
 
 `:checkhealth hover` is the other half and answers a different question — about the
@@ -104,7 +104,7 @@ per session rather than in a spec:
   level — host, path and decoded query are parsed offline.
 - `:Hover auto url` with it, and this is the one that is easy to miss. The switch above
   says a link *may* hover; this says the trigger opens it without being asked, and it is
-  off by default like every type but pictures and PDFs. With only the first, `:Hover show`
+  off by default like every type but pictures, PDFs and commits. With only the first, `:Hover show`
   answers and resting the cursor on a link does nothing — which reads as a broken switch.
   The switch says so when you throw it, and `:Hover why` names this gate at the cursor.
 - `:Hover links web fetch on` on top of it when the question is "is this link still

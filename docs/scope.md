@@ -30,13 +30,13 @@ What it can answer depends on the target:
 | A video | A still from it (needs media.nvim + ffmpeg), the paging keys step through the file, and `<CR>` plays it with sound |
 | A file with no text in it | A badge naming the format, not a screen of bytes |
 | An `http(s)` link | Host, path and decoded query; plus status code and title with fetching on |
-| A git object id | What that commit did (`git show --stat`) — only on `:Hover show` |
+| A commit id, `repo@id` included | What that commit did: subject, author, date, files ([FEATURES/COMMITS.md](FEATURES/COMMITS.md)) |
 | A target that does not exist | That — often the most useful answer of all |
 
-**Pictures and PDF pages open by themselves; everything else waits to be
-asked.** That is the default, and it is not a limitation to work around: a
-picture is the only thing this plugin shows that cannot be read off the line
-the cursor is already on. `:Hover show` answers for every type regardless, and
+**Pictures, PDF pages and commits open by themselves; everything else waits to
+be asked.** That is the default, and it is not a limitation to work around:
+these are the things this plugin shows that cannot be read off the line the
+cursor is already on. `:Hover show` answers for every type regardless, and
 `:Hover auto <type>` adds a type to what opens unprompted.
 
 hover.nvim itself draws one float and knows almost nothing. Nearly everything
