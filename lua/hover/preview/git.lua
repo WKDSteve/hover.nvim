@@ -101,7 +101,8 @@ function M.preview(target, opts, on_result, bufnr)
     sha,
   }, { cwd = cwd, text = true }, function(out)
     vim.schedule(function()
-      if out.code ~= 0 then
+      -- A killed git reports code 0 and a signal, its output stops half-way.
+      if out.code ~= 0 or (out.signal or 0) ~= 0 then
         on_result(content({ "git show failed" }, sha:sub(1, 8)))
         return
       end
