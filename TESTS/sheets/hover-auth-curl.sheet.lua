@@ -63,6 +63,8 @@ return {
       expect = [[not vim.tbl_contains(_G.curls()[2].argv, "-K")]],
       note = "without a credential",
     },
+    -- curl has started, the float comes with its answer: a `q` before that is not the hover's
+    { wait = [[_G.float() ~= nil]], note = "the float is up" },
     { keys = "q" },
     { wait = [[_G.float() == nil]] },
   },
