@@ -1,9 +1,8 @@
 -- Feature hover.git-object (TESTS/sheets/features.lua).
 -- A commit id in prose, asked about with `:Hover show`, shows what `git show --stat` says about it; a hex word that
 -- is no object of the repository gets a sentence saying so. git runs for real against a sandbox repository (its own
--- config: no global or system config, so no signing and no hooks): `git cat-file -e` decides whether the word is an
--- object, `git show --stat` fills the float. The automatic trigger never asks git (TESTS/bare_git_spec.lua), so the
--- sheet types the command as the reader does.
+-- config: no global or system config, so no signing and no hooks). The sheet types the command as the reader does; what
+-- opens by itself is hover-commit-rest.sheet.lua.
 return {
   id = "hover.git-object",
   feature = "hover.git-object",
