@@ -179,6 +179,28 @@ local function is_unambiguous_path(str)
 end
 
 ---@internal
+--- Underscores taken off only where they are markdown emphasis: in pairs
+--- (`_a.md_`), in front of the start of a path (`_./a.md`) or behind an
+--- extension (`a.md_`). Anywhere else they are part of the file name --
+--- `_config.yml`, `__init__.py`.
+---@param str string
+---@return string
+local function trim_underscores(str)
+  local lead = #(str:match("^_+") or "")
+  local tail = #(str:match("_+$") or "")
+  local paired = math.min(lead, tail)
+  str = str:sub(paired + 1, #str - paired)
+  if paired == 0 then
+    if lead > 0 and str:sub(lead + 1):match("^[%./~]") then
+      str = str:sub(lead + 1)
+    elseif tail > 0 and str:match("%.%w+_+$") then
+      str = str:sub(1, -tail - 1)
+    end
+  end
+  return str
+end
+
+---@internal
 --- Strip what surrounds a path in real prose but is not part of it: quotes,
 --- markdown emphasis, brackets, and trailing sentence punctuation. A path at
 --- the end of a sentence ("see ./docs/a.md.") must not lose its match to the
@@ -186,8 +208,12 @@ end
 ---@param str string
 ---@return string
 local function trim_delimiters(str)
-  local out = vim.trim(str)
-  out = out:gsub("^[%(%[{<\"'`*_]+", ""):gsub("[%)%]}>\"'`*_]+$", "")
+  ---@param s string
+  ---@return string
+  local function unwrap(s)
+    return (s:gsub("^[%(%[{<\"'`*]+", ""):gsub("[%)%]}>\"'`*]+$", ""))
+  end
+  local out = unwrap(trim_underscores(unwrap(vim.trim(str))))
   out = out:gsub("[%.,;:!%?]+$", "")
   return out
 end
