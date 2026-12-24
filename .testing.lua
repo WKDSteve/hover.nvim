@@ -26,8 +26,16 @@ return {
   -- FILETREE_NVIM_DIR: how filetree.nvim reaches the test sheet hover.http-preview-beside-explorer from the worktree
   -- of `ci commit`, where it is no sibling (TESTS/minimal_init.lua names it, the sheet adds it). IMAGES_NVIM_DIR: the
   -- same for images.nvim and the test sheet hover.copy-zoom-crop, FILEOPS_NVIM_DIR for fileops.nvim and the test sheet
-  -- hover.fileops-on-hold.
-  env_allow = { "MAGICK_*", "FILETREE_NVIM_DIR", "IMAGES_NVIM_DIR", "FILEOPS_NVIM_DIR" },
+  -- hover.fileops-on-hold; MEDIA_NVIM_DIR, OPEN_NVIM_DIR and PDFPORT_NVIM_DIR for the sheets that hand something to them.
+  env_allow = {
+    "MAGICK_*",
+    "FILETREE_NVIM_DIR",
+    "IMAGES_NVIM_DIR",
+    "FILEOPS_NVIM_DIR",
+    "MEDIA_NVIM_DIR",
+    "OPEN_NVIM_DIR",
+    "PDFPORT_NVIM_DIR",
+  },
   -- The old runner let a case without assertions pass. Two cases in monitor_spec.lua
   -- ("parses a well-formed line ..." and "reports no screen index ...") return early when this
   -- Neovim build has no detectable platform, which is deliberate there, so they stay a warning.
