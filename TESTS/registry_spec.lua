@@ -1036,6 +1036,11 @@ describe("opening what the hover shows", function()
     end
     local seen
     local real_ui = vim.ui.open
+    local real_has = vim.fn.has
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.fn.has = function(feature) -- not Windows or WSL, where `vim.ui.open` is not used
+      return (feature == "win32" or feature == "wsl") and 0 or real_has(feature)
+    end
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.ui.open = function(what)
       seen = what
@@ -1051,6 +1056,7 @@ describe("opening what the hover shows", function()
     local opened = hover.open()
 
     vim.ui.open = real_ui
+    vim.fn.has = real_has
     package.preload["open"] = preload
 
     assert.is_true(opened)
@@ -1067,6 +1073,11 @@ describe("opening what the hover shows", function()
       error("module 'open' not found")
     end
     local real_ui = vim.ui.open
+    local real_has = vim.fn.has
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.fn.has = function(feature) -- not Windows or WSL, where `vim.ui.open` is not used
+      return (feature == "win32" or feature == "wsl") and 0 or real_has(feature)
+    end
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.ui.open = function()
       return nil, "no handler for this file type"
@@ -1076,6 +1087,7 @@ describe("opening what the hover shows", function()
     local opened = hover.open()
 
     vim.ui.open = real_ui
+    vim.fn.has = real_has
     package.preload["open"] = preload
 
     assert.is_false(opened, "a declined vim.ui.open was reported as having opened something")
