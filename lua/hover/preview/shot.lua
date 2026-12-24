@@ -197,7 +197,8 @@ local function say(target, note, pending)
 end
 
 ---@internal
---- Whether a file on disk is a whole PNG: the signature in front and the `IEND` chunk at the end.
+--- Whether a file on disk is a whole PNG: the signature, then chunk after chunk up to a whole `IEND`.
+--- Walked rather than looked for at the end of the file: bytes after `IEND` are allowed.
 --- A browser that is killed while it writes (the timeout, the OOM killer) leaves the first part of
 --- the picture, and the cache would serve that part for `shot_cache_days`. The exit code cannot tell
 --- it apart: a browser that hangs *after* a complete picture is killed as well.
@@ -208,12 +209,24 @@ local function looks_complete(path)
   if not fd then
     return false
   end
-  local head = fd:read(8)
-  local size = fd:seek("end")
-  fd:seek("set", math.max(0, size - 12))
-  local tail = fd:read(12) or ""
+  local whole = false
+  if fd:read(8) == "\137PNG\r\n\26\n" then
+    while true do
+      -- a chunk: length (big-endian), type, data, checksum
+      local head = fd:read(8)
+      if not head or #head < 8 then
+        break
+      end
+      if head:sub(5) == "IEND" then
+        whole = #(fd:read(4) or "") == 4
+        break
+      end
+      local a, b, c, d = head:byte(1, 4)
+      fd:seek("cur", ((a * 256 + b) * 256 + c) * 256 + d + 4)
+    end
+  end
   fd:close()
-  return head == "\137PNG\r\n\26\n" and tail:sub(5, 8) == "IEND"
+  return whole
 end
 
 --- The rendered page for this target, if one is already on disk.

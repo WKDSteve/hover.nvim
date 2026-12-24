@@ -204,7 +204,12 @@ describe("hover.preview.shot", function()
   end)
 
   describe("a picture the browser did not finish", function()
-    local PNG = "\137PNG\r\n\26\n" .. ("x"):rep(64) .. "\0\0\0\0IEND\174\66\96\130"
+    -- one IDAT chunk of 300 bytes (length 0x012C) between the signature and the end
+    local PNG = "\137PNG\r\n\26\n"
+      .. "\0\0\1\44IDAT"
+      .. ("x"):rep(300)
+      .. "\1\2\3\4"
+      .. "\0\0\0\0IEND\174\66\96\130"
     local page = {
       type = "url",
       raw = "https://example.com/killed",
@@ -259,6 +264,16 @@ describe("hover.preview.shot", function()
       assert.is_truthy(table.concat(answer.lines, "\n"):find("did not render", 1, true))
       assert.is_nil(shot.cached(page))
       assert.is_nil(vim.uv.fs_stat(out))
+    end)
+
+    it("is told from a whole one with bytes after its end", function()
+      render(PNG .. ("trailing"):rep(10))
+      assert.same(out, shot.cached(page))
+    end)
+
+    it("is one when only the last byte is missing", function()
+      render(PNG:sub(1, -2))
+      assert.is_nil(shot.cached(page))
     end)
 
     it("is not adopted from an earlier session", function()
