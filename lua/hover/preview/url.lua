@@ -1052,7 +1052,8 @@ end
 ---@param target Hover.Target
 ---@param opts Hover.PreviewOpts
 ---@param callback fun(content: Hover.Content)
----@return nil # The answer arrives through `callback`, never as a return value.
+---@return fun()|nil cancel ends the request nobody waits for any more; nil when there is none, or when its page is kept
+---  for the next hover (`links.cache`). The answer arrives through `callback`, never as a return value.
 function M.fetch(target, opts, callback)
   local url = target.url or target.raw
 
@@ -1131,7 +1132,12 @@ function M.fetch(target, opts, callback)
   end
 
   local generation = store.generation()
-  curl.fetch_raw(url, request, function(ok, response)
+  local cancelled = false
+  local process = curl.fetch_raw(url, request, function(ok, response)
+    -- The end of a cancelled request is no answer of the host.
+    if cancelled then
+      return
+    end
     -- Not when `:Hover links cache clear` ran while the request was out.
     if keep and ok and store.generation() == generation then
       remember(url, response)
@@ -1142,6 +1148,13 @@ function M.fetch(target, opts, callback)
     _last = { url = url, ok = ok, response = response }
     answer(target, opts, ok, response, callback)
   end)
+  if keep or not process then
+    return nil
+  end
+  return function()
+    cancelled = true
+    process:kill(15)
+  end
 end
 
 --- Forget the last answer, so the next hover asks again. For the test suite,

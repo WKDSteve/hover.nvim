@@ -92,7 +92,7 @@ function M.preview(target, opts, on_result, bufnr)
     return content({ ("no such object in %s"):format(vim.fs.basename(cwd)) }, sha:sub(1, 8))
   end
 
-  local ok_show = pcall(vim.system, {
+  local ok_show, show = pcall(vim.system, {
     "git",
     "show",
     "--stat",
@@ -130,6 +130,9 @@ function M.preview(target, opts, on_result, bufnr)
 
   return vim.tbl_extend("force", content({ "reading the object…" }, sha:sub(1, 8)), {
     pending = true,
+    cancel = function()
+      show:kill(15)
+    end,
   })
 end
 
