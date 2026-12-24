@@ -58,4 +58,19 @@ describe("hover.preview.url title and description", function()
     assert.same("Encode a space as %20", lines[2])
     assert.same("100%25 sure", lines[3])
   end)
+
+  it("keeps an apostrophe inside a double-quoted description", function()
+    body = '<head><meta name="description" content="It\'s the user\'s guide"></head>'
+    assert.same("It's the user's guide", fetched()[2])
+    -- the last answer is kept per link
+    url.reset()
+    body = "<head><meta content='Say \"hi\"' name='description'></head>"
+    assert.same('Say "hi"', fetched()[2])
+  end)
+
+  it("takes the content of the description tag, not of an earlier meta", function()
+    body = '<head><meta content="width=device-width" name="viewport">'
+      .. '<meta content="a > b" name="description"></head>'
+    assert.same("a > b", fetched()[2])
+  end)
 end)
