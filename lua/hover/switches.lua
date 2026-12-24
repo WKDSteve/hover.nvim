@@ -340,6 +340,9 @@ function M.set(name, on, opts)
   if on and spec.implies then
     M.set(spec.implies, true, { silent = true })
   end
+  if on then
+    require("hover.bindings.autocmds").retry()
+  end
 
   -- **Derived, not written down.** A hand-maintained "switch X invalidates
   -- class Y" table would be a second table that can fall behind this one,
