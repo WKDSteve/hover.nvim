@@ -23,7 +23,7 @@ mode: n
 18|~   │ ●   broken-target marker        on     :Hover paths missing           │
 19|~   │ ●     broken-target message     on     :Hover paths missing notify    │
 20|~   │ ●   paths in code               on     :Hover paths code              │
-21|~   │ ● position previews             on     :Hover positions               │
+21|~   │ ● commit ids                    on     :Hover commits                 │
 22|~   ╰───────────────────────────────────────────────────────────────────────╯
 23|~
 24|:Hover dashboard
@@ -48,7 +48,7 @@ mode: n
 18|hhhhbbefffffffffffffffffffffffffffffffeeeeeeeggggggggggggggggggggbbbbbbbbbbbbhhh
 19|hhhhbbefffffffffffffffffffffffffffffffeeeeeeegggggggggggggggggggggggggggbbbbbhhh
 20|hhhhbbefffffffffffffffffffffffffffffffeeeeeeegggggggggggggggggbbbbbbbbbbbbbbbhhh
-21|hhhhbbefffffffffffffffffffffffffffffffeeeeeeeggggggggggggggggbbbbbbbbbbbbbbbbhhh
+21|hhhhbbefffffffffffffffffffffffffffffffeeeeeeeggggggggggggggbbbbbbbbbbbbbbbbbbhhh
 22|hhhhbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbhhh
 23|hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 24|mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
