@@ -6,7 +6,7 @@ preview class whose value goes **negative** when it is wrong: a float that says
 float at all, because it is a confident wrong answer rather than silence.
 
 Everything else here follows from that asymmetry. For the switches and their
-defaults see [configuration.md](../configuration.md#the-thirteen-switches); this page is why the
+defaults see [configuration.md](../configuration.md#the-fourteen-switches); this page is why the
 rules are as strict as they are, and the three numbers that set them.
 
 ## Recognising one
@@ -139,7 +139,8 @@ buffer.
 
 **3. A git spawn costs 41 ms, a Docker spawn 230 ms, Podman 490 ms** — the
 same whether they hit or miss, and that is the cheapest call either engine has,
-not an `inspect`. That decided two things: the git class answers only on an
-explicit request, and a container engine cannot ride the automatic trigger at
+not an `inspect`. That decided two things: the git class answered only on an
+explicit request until a running git took the start out of the question
+([COMMITS.md](COMMITS.md)), and a container engine cannot ride the automatic trigger at
 all — which is what [`on_request`](CONTRIBUTIONS.md#when-an-answer-is-expensive)
 was built for.

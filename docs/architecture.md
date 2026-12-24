@@ -22,7 +22,8 @@ generated and gitignored, so it is not in the checkout — run it when you want 
 | `hover.classify` | Target string → typed target. Pure, no I/O beyond one `fs_stat` |
 | `hover.formats` | What an extension names, and whether it is convertible |
 | `hover.bare_path` | Paths with no link syntax; asks gopath.nvim when present |
-| `hover.bare_git` | A git object id under the cursor — shape only, no process |
+| `hover.bare_git` | A commit id under the cursor, `repo@id` included — shape only, no process |
+| `hover.git_batch` | One running `git cat-file --batch-check` per repository: "is this a commit", without a process start |
 | `hover.bare_url` | URLs with no link syntax, in any filetype |
 | `hover.scope` | Whether the cursor sits somewhere a path could be written at all |
 | `hover.float` | The window |
@@ -34,7 +35,7 @@ generated and gitignored, so it is not in the checkout — run it when you want 
 | `hover.preview.binary` | Is this text at all, and what to say when it is not |
 | `hover.preview.office` | Office documents: the badge, or the converted PDF's page |
 | `hover.preview.url` | URL details, optional fetch |
-| `hover.preview.git` | `git show --stat` of an object, async |
+| `hover.preview.git` | What a commit did, async and kept per repository; fetching and opening one |
 | `hover.preview.media` | Images and PDF pages, via whatever provider is installed |
 | `hover.preview.shot` | A hovered link rendered by a headless browser, drawn into the float like any other picture |
 | `hover.preview.webpdf` | A link answering `application/pdf`, shown as its first page — no conversion, `preview.media`'s own draw |

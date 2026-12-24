@@ -27,10 +27,11 @@ section, a URL taken apart -- or, when the target does not exist, that.
 A file whose bytes are not text (a .docx, an archive, an executable) gets a
 badge naming the format rather than a float full of its bytes.
 
-A git object id (7 to 40 hex characters) is a target too, but only via
-`:Hover show` -- never on the automatic trigger. Asking git whether a hex
-string is an object costs a git start, ~41 ms measured, the same whether it
-hits or misses.
+A commit id (7 to 40 hex characters) shows what the commit did: subject,
+author, date and the files. `repo@id` is looked up in the repository of that
+name below `$REPOS_DIR`. A hex word that is no commit opens nothing by itself;
+`:Hover show` says so. For a commit that is missing here the float names its
+web page, and `gF` fetches it from the remote `origin` -- nothing else does.
 
 ==============================================================================
 2. REQUIREMENTS                                            *hover-requirements*
@@ -125,12 +126,12 @@ to BE. A markdown link can point at a picture or at a text file, so
 "pictures only, however they were written" needed its own setting. >lua
 
   require("hover").setup({
-    auto_hover = { "image", "pdf" },   -- the default
+    auto_hover = { "image", "pdf", "git" }, -- the default
     -- auto_hover = true,              -- every type, as before 2026-09-03
     -- auto_hover = false,             -- none; same effect as mode = "manual"
   })
 <
-Pictures and pages are the default because they are the only thing this plugin
+Pictures, pages and commits are the default because they are what this plugin
 shows that cannot be read off the line the cursor is on. A text file's first
 lines are a shortcut for something you could also open, and the float lands
 over the paragraph you were reading to give it to you.
@@ -250,6 +251,7 @@ toggles. >
                                          target also sends a message
   :Hover paths code [on|off|toggle]      bare paths hover inside code, not
                                          just comments and strings
+  :Hover commits [on|off|toggle]         resting on a commit id looks it up
   :Hover positions [on|off|toggle]       a plugin may answer for a position
                                          that points at nothing
   :Hover images [on|off|toggle]          pictures are drawn, or described
@@ -697,7 +699,7 @@ worth asserting.
     -- Which target types the automatic trigger opens a float for. A list of
     -- type names, `true` for every type, or `false` for none. Gates the
     -- trigger only: `:Hover show` answers for every type regardless.
-    auto_hover = { "image", "pdf" },
+    auto_hover = { "image", "pdf", "git" },
     trigger = { "CursorHold" },     -- or { "cursor" }, or { "mouse" }
     delay_ms = 250,
     placeholder_grace_ms = 250,
@@ -746,6 +748,8 @@ worth asserting.
       enabled = true, missing = true, code = false,
       scope = { prose = {}, code = {} },
     },
+    -- Whether resting on a commit id looks it up; `:Hover show` always does.
+    git = { auto = true },
     positions = true,
     -- `cache_days` is how long a converted PDF may sit in the cache before
     -- the next session sweeps it; 0 keeps nothing between sessions.
@@ -783,6 +787,8 @@ worth asserting.
     },
     dismiss_keys = { "q", "<Esc>" },
     open_keys = { "gf" },
+    -- Only while a hover says that a commit is missing.
+    git_keys = { fetch = { "gF" } },
     copy_keys = { copy = { "Y" } },
     ocr_keys = { ocr = { "gO" } },
     keymaps = { show = false },
@@ -874,8 +880,8 @@ hover.toggle({on})                        Off, or back to "auto".
 hover.set({name}, {on})                   Turn one switch on, off, or over.
                                           Names: links, web, fetch, pdf,
                                           shot, eager, paths, missing,
-                                          notify, code, positions, images,
-                                          office --
+                                          notify, code, commits, positions,
+                                          images, office --
                                           hover.switches.names() is the list.
                                           Returns the state, or nil plus a
                                           message.
