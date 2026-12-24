@@ -131,4 +131,74 @@ describe("hover.show, re-triggered on an explicitly requested hover", function()
     local reset = shown_lines()
     assert.equals("line 1", reset[1], "a forced re-trigger did not rebuild from the top")
   end)
+
+  describe("for a position (no target under the cursor)", function()
+    local asked
+
+    before_each(function()
+      asked = 0
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "plain words", "more words" })
+      vim.api.nvim_win_set_cursor(win, { 1, 2 })
+      registry.register("spec.position", {
+        positions = {
+          function(_, row)
+            asked = asked + 1
+            return row == 1 and { lines = { "first answer" } } or nil
+          end,
+          function(_, row)
+            return row == 1 and { lines = { "second answer" } } or nil
+          end,
+        },
+      })
+    end)
+
+    it(
+      "stays open across an unforced re-trigger, when positions do not open by themselves",
+      function()
+        assert.is_false(config.auto_hover_for("position"), "this test assumes the default")
+        assert.is_true(hover.show({ force = true }))
+        local before = float.win()
+        assert.is_truthy(before)
+
+        assert.is_true(hover.show({}))
+        assert.equals(before, float.win(), "the re-trigger closed or rebuilt the float")
+      end
+    )
+
+    it("keeps the answer the reader stepped to, also when positions open by themselves", function()
+      config.setup({ auto_hover = { position = true } })
+      assert.is_true(hover.show({ force = true }))
+      assert.is_true(hover.next_position())
+      assert.same({ "second answer" }, shown_lines())
+
+      assert.is_true(hover.show({}))
+      assert.same({ "second answer" }, shown_lines())
+    end)
+
+    it("closes once the cursor is elsewhere", function()
+      assert.is_true(hover.show({ force = true }))
+      vim.api.nvim_win_set_cursor(win, { 2, 0 })
+      assert.is_false(hover.show({}))
+      assert.is_falsy(float.win(), "the hover survived the move to another line")
+    end)
+
+    it("an ordinary one is asked again and closes when nothing answers any more", function()
+      config.setup({ auto_hover = { position = true } })
+      assert.is_true(hover.show({}))
+      local before = asked
+      assert.is_true(hover.show({}))
+      assert.is_true(asked > before, "an automatic position hover is not frozen")
+
+      registry.reset()
+      assert.is_false(hover.show({}))
+      assert.is_falsy(float.win())
+    end)
+
+    it("a forced one is asked again on a forced request", function()
+      assert.is_true(hover.show({ force = true }))
+      assert.is_true(hover.next_position())
+      assert.is_true(hover.show({ force = true }))
+      assert.same({ "first answer" }, shown_lines())
+    end)
+  end)
 end)

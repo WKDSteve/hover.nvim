@@ -1233,6 +1233,20 @@ function M.show(opts)
   local bufnr = api.nvim_get_current_buf()
   local found = M.target_under_cursor(bufnr, { force = opts.force })
   if not found then
+    -- A position hover that was asked for stays while the cursor does: the trigger comes again after any
+    -- key, and would close it (positions do not open by themselves by default) or go back to the first
+    -- answer. The same rule as for a target, below.
+    if
+      _open
+      and _open.position
+      and _open.requested
+      and not opts.force
+      and float.win()
+      and _open.bufnr == bufnr
+      and vim.deep_equal(api.nvim_win_get_cursor(0), { _open.row, _open.col })
+    then
+      return true
+    end
     -- Nothing the cursor *points at*. There may still be something to say
     -- about where it *is* -- a deprecated call on this line, how often this
     -- token occurs in the buffer. Asked here rather than earlier because a
@@ -1564,7 +1578,14 @@ function M.show_position(bufnr, opts)
   -- tell the two kinds apart, rather than a flag either could forget to set.
   -- `col` and `position_nth` so `next_position` can ask the same place for
   -- its next answer. The row alone was enough while only one could win.
-  _open = { position = id, bufnr = bufnr, row = row, col = col, position_nth = 1 }
+  _open = {
+    position = id,
+    bufnr = bufnr,
+    row = row,
+    col = col,
+    position_nth = 1,
+    requested = opts.force == true or nil,
+  }
   present(content)
   return true
 end
@@ -1629,6 +1650,8 @@ function M.next_position()
     row = _open.row,
     col = _open.col,
     position_nth = nth,
+    -- stepping is a request, also in a hover that opened by itself
+    requested = true,
   }
   present(content)
   return true
