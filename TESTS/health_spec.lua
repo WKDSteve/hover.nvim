@@ -339,6 +339,7 @@ describe("hover.health, configuration diagnostics", function()
       links = false,
       paths = false,
       positions = false,
+      git = { auto = false },
       -- The "images" switch reads `inline_images`, a sibling of the three
       -- above rather than a child of any of them -- left on, it alone would
       -- keep `any` true and the warning would never fire.

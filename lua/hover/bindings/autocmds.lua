@@ -74,7 +74,7 @@ end
 --- to be useful, and at least one has to hold:
 ---
 ---  * a registered source (markdown.nvim's link scanner),
----  * bare-path detection, which needs nothing installed at all, or
+---  * bare-path detection or commit ids, which need nothing installed at all, or
 ---  * a registered position preview, with the `positions` switch on.
 ---
 --- Previews are deliberately *not* checked. Every target type has a built-in
@@ -85,7 +85,7 @@ end
 ---@return boolean
 function M.anything_to_show()
   local config = require("hover.config")
-  if config.paths_enabled() then
+  if config.paths_enabled() or config.git_auto() then
     return true
   end
   local registry = require("hover.registry")

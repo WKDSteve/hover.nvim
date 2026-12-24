@@ -1,268 +1,641 @@
 ---@diagnostic disable: need-check-nil, duplicate-set-field
--- The test body is the guard; see the note in TESTS/bare_path_spec.lua
--- (`LLS-42`).
+-- TESTS/git_spec.lua -- the commit hover (`hover.preview.git`, `hover.bare_git`, their part of `hover.show`): which
+-- repository is asked, what a missing commit says, when the trigger opens, what is asked twice, what comes too late,
+-- and what a repository may not make it run. Real git in temporary repositories (TESTS/git_fixture.lua).
 
--- TESTS/git_spec.lua -- `hover.preview.git`, the two git calls behind an
--- object id, and the async/sync split around them.
---
--- Neither git call is a network request, and both go through `vim.system`,
--- which is a Neovim global rather than a `require()` upvalue -- so, per this
--- campaign's own convention, it is monkeypatched directly, the same way
--- `TESTS/bare_git_spec.lua` and `TESTS/external_spec.lua` already do. This
--- module had no dedicated spec before this file: `bare_git_spec.lua` covers
--- the shape test and the force gate, never the two `git` subprocess calls
--- or the output shaping around them.
---
--- Two behaviours worth pinning specifically:
---
---   1. **The result comes back through `wait()`, not the handle.** The
---      module doc calls this out explicitly (`wait()` *returns* the
---      completed object; the handle carries no `code` of its own) -- getting
---      this backwards would make every existing object read as "no such
---      object", silently.
---   2. **A synchronous return and an async `on_result` must never both
---      fire for the same outcome.** The placeholder is returned only when a
---      `git show` was actually started in the background.
+local here = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
 
-local git = require("hover.preview.git")
-
-describe("hover.preview.git.preview", function()
-  local real_system
+describe("the commit hover", function()
+  local F = dofile(here .. "git_fixture.lua")
+  local api = vim.api
+  local hover = require("hover")
+  local float = require("hover.float")
+  local batch = require("hover.git_batch")
+  local preview = require("hover.preview.git")
+  local config = require("hover.config")
+  local root, watch, bufs, notes, cwd, saved
 
   before_each(function()
-    real_system = vim.system
+    saved = { repos = vim.env.REPOS_DIR, notify = vim.notify }
+    F.isolate()
+    root, bufs, notes, cwd = F.tmp(), {}, {}, vim.fn.getcwd()
+    vim.env.REPOS_DIR = root .. "/repos"
+    vim.env.GIT_CEILING_DIRECTORIES = root
+    vim.notify = function(msg)
+      notes[#notes + 1] = tostring(msg)
+    end
+    config.reset()
+    config.setup({ placeholder_grace_ms = 5000 })
+    preview.forget()
+    require("lib.nvim.git.commit_ref").clear_cache()
+    vim.g.hover_disable = nil
+    watch = F.watch()
   end)
 
   after_each(function()
-    vim.system = real_system
-  end)
-
-  it("answers synchronously that git is not available when the call itself cannot start", function()
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function()
-      error("git: command not found")
+    hover.hide()
+    watch.restore()
+    batch.stop_all()
+    package.loaded["gopath.open.commit"] = nil
+    vim.cmd("silent! only")
+    api.nvim_set_current_dir(cwd)
+    for _, buf in ipairs(bufs) do
+      pcall(api.nvim_buf_delete, buf, { force = true })
     end
-
-    local content = git.preview({ raw = "deadbeef" }, { max_lines = 20 }, function() end, 0)
-
-    assert.is_truthy(table.concat(content.lines, "\n"):find("git is not available", 1, true))
-    assert.equals("deadbeef", content.title)
-    assert.is_nil(content.pending)
+    vim.env.REPOS_DIR, vim.notify = saved.repos, saved.notify
+    vim.env.GIT_CEILING_DIRECTORIES = nil
+    config.reset()
+    vim.fn.delete(root, "rf")
   end)
 
-  it("reads the exit code off wait()'s return value, not off the handle", function()
-    local seen_cwd
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function(argv, opts, cb)
-      if argv[2] == "cat-file" then
-        assert.equals("git", argv[1])
-        seen_cwd = opts.cwd
-        -- A handle with no `code` field of its own -- exactly the shape
-        -- that would make `done.code` (read off the handle) always compare
-        -- unequal to 0, if the module ever regressed to reading it there
-        -- instead of off `wait()`'s return.
-        return {
-          wait = function()
-            return { code = 0, signal = 0 }
+  --- A buffer in `dir` holding `line`, the cursor on `word`.
+  local function open(dir, line, word)
+    vim.fn.mkdir(dir, "p")
+    local buf = api.nvim_create_buf(true, false)
+    bufs[#bufs + 1] = buf
+    api.nvim_buf_set_name(buf, ("%s/log%d.md"):format(dir, #bufs))
+    api.nvim_set_current_buf(buf)
+    api.nvim_buf_set_lines(buf, 0, -1, false, { line, "", "other text" })
+    api.nvim_win_set_cursor(0, { 1, assert(line:find(word, 1, true)) + 1 })
+    return buf
+  end
+
+  local function text()
+    local buf = float.buf()
+    return buf and float.win() and table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+      or nil
+  end
+
+  local function shows(what)
+    vim.wait(8000, function()
+      return (text() or ""):find(what, 1, true) ~= nil
+    end, 10)
+    assert.is_truthy((text() or "(no float)"):find(what, 1, true), text() or "(no float)")
+  end
+
+  --- Every git that was asked has answered, and nothing came of it.
+  local function stays_silent()
+    vim.wait(400, function()
+      return text() ~= nil
+    end, 10)
+    assert.is_nil(text())
+  end
+
+  ---@param word string
+  local function ran(word)
+    return vim.tbl_filter(function(cmd)
+      return vim.tbl_contains(cmd, word)
+    end, watch.calls)
+  end
+
+  describe("the repository", function()
+    it("is the buffer's, not the working directory's", function()
+      local a, b = F.repo(root, "a"), F.repo(root, "b")
+      local short = F.commit(a, "made in a")
+      F.commit(b, "made in b")
+      api.nvim_set_current_dir(b)
+      open(a .. "/sub", "fixed in " .. short, short)
+      hover.show()
+      shows("made in a")
+      hover.hide()
+      open(b, "fixed in " .. short, short)
+      hover.show({ force = true })
+      shows("no such object in b")
+    end)
+
+    it("is not the working directory's either for a buffer outside every repository", function()
+      local a = F.repo(root, "a")
+      local short = F.commit(a, "made in a")
+      api.nvim_set_current_dir(a)
+      open(root .. "/plain", "fixed in " .. short, short)
+      hover.show()
+      stays_silent()
+      hover.show({ force = true })
+      shows("not in a git repository")
+    end)
+
+    it("of `repo@id` is the one named, and the title says which", function()
+      local a = F.repo(root, "a")
+      F.commit(a, "made in a")
+      local short = F.commit(F.repo(root .. "/repos", "tool.nvim"), "made in the tool")
+      open(a, "see tool.nvim@" .. short, short)
+      hover.show()
+      shows("made in the tool")
+      local title = vim.inspect(api.nvim_win_get_config(float.win()).title)
+      assert.is_truthy(title:find("tool.nvim@" .. short:sub(1, 8), 1, true), title)
+    end)
+
+    it("is never reached by a path, and an unknown name opens nothing by itself", function()
+      local short = F.commit(F.repo(root, "outside"), "made outside")
+      local a = F.repo(root, "a")
+      F.commit(a, "made in a")
+      vim.fn.mkdir(root .. "/repos", "p")
+      for _, name in ipairs({ "../outside", "..", "outside" }) do
+        open(a, ("see %s@%s"):format(name, short), short)
+        hover.show()
+        stays_silent()
+        hover.show({ force = true })
+        vim.wait(300, function()
+          return text() ~= nil
+        end, 10)
+        assert.is_nil((text() or ""):find("made outside", 1, true))
+        hover.hide()
+      end
+    end)
+  end)
+
+  describe("the trigger", function()
+    it("asks git only for text that can hardly be anything else", function()
+      local a = F.repo(root, "a")
+      F.commit(a, "made in a")
+      watch.calls = {}
+      for _, case in ipairs({
+        { "a deadbeef pointer", "deadbeef" },
+        { "a facades word", "facade" },
+        { "took 12345678 ms", "12345678" },
+        { "about 12e10000 times", "12e10000" },
+        { "color: #a1b2c3d4;", "a1b2c3d4" },
+        { "local color_a1b2c3d4 = 1", "a1b2c3d4" },
+        { "id 3f2504e0-4f89-11d3-9a0c-0305e82c3301", "0305e82c3301" },
+        { "id 3f2504e0-4f89-11d3-9a0c-0305e82c3301", "3f2504e0" },
+        { "https://example.test/x/a1b2c3d4/raw", "a1b2c3d4" },
+        { "get?rev=a1b2c3d4&x=1", "a1b2c3d4" },
+        { "0xa1b2c3d4", "a1b2c3d4" },
+        { "app.a1b2c3d4.js", "a1b2c3d4" },
+        { "sha256 " .. ("a1b2c3d4"):rep(8), "a1b2c3d4" },
+      }) do
+        open(a, case[1], case[2])
+        hover.show()
+      end
+      stays_silent()
+      assert.same({}, watch.calls)
+      -- a word with a digit is asked about, and is none
+      open(a, "the facade1 of it", "facade1")
+      hover.show()
+      stays_silent()
+      assert.equals(1, #watch.calls)
+    end)
+
+    it("opens for an id with the usual text around it", function()
+      local a = F.repo(root, "a")
+      local short, full = F.commit(a, "made in a")
+      for _, line in ipairs({
+        "fixed in %s yesterday",
+        "(%s)",
+        "[%s] fix",
+        "fixes: %s.",
+        "`%s`",
+        "%s,",
+      }) do
+        open(a, line:format(short), short)
+        hover.show()
+        shows("made in a")
+        hover.hide()
+      end
+      open(a, "commit " .. full, full)
+      hover.show()
+      shows("commit " .. full)
+    end)
+
+    it("leaves a file spelled like an id to the file", function()
+      local a = F.repo(root, "a")
+      local short = F.commit(a, "made in a")
+      config.setup({ auto_hover = { file = true } })
+      open(a, "see ./" .. short, short)
+      F.write(a .. "/" .. short, "text of the file\n")
+      hover.show()
+      shows("text of the file")
+    end)
+
+    it("opens nothing for a hex word that is no commit, and hands the place on", function()
+      local a = F.repo(root, "a")
+      F.commit(a, "made in a")
+      config.setup({ placeholder_grace_ms = 1, positions = true, auto_hover = { position = true } })
+      require("hover.registry").register("spec", {
+        positions = {
+          function()
+            return { lines = { "about this place" } }
           end,
-        }
-      end
-      assert.equals("show", argv[2])
-      -- `git show` is asked for next, and left pending: the point of this
-      -- spec is the synchronous return value alone.
-      return true
-    end
+        },
+      })
+      open(a, "the word a1b2c3d4 here", "a1b2c3d4")
+      hover.show()
+      assert.is_nil(text(), "git has not answered yet")
+      shows("about this place")
+      require("hover.registry").reset()
+    end)
 
-    local content = git.preview({ raw = "cafef00d" }, { max_lines = 20 }, function() end, 0)
-
-    assert.is_true(content.pending)
-    assert.is_truthy(table.concat(content.lines, "\n"):find("reading the object", 1, true))
-    assert.is_string(seen_cwd)
+    it("asks nobody with `git.auto` off, and `:Hover show` still does", function()
+      local a = F.repo(root, "a")
+      local short = F.commit(a, "made in a")
+      config.setup({ git = { auto = false } })
+      open(a, "fixed in " .. short, short)
+      watch.calls = {}
+      hover.show()
+      stays_silent()
+      assert.same({}, watch.calls)
+      hover.show({ force = true })
+      shows("made in a")
+    end)
   end)
 
-  it("reports 'no such object' by basename when cat-file exits non-zero", function()
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function(argv, opts)
-      assert.equals("cat-file", argv[2])
-      return {
-        wait = function()
-          return { code = 1 }
-        end,
-      }
-    end
+  describe("the store", function()
+    it("saves the second call, for a commit and for a miss", function()
+      local a = F.repo(root, "a")
+      local short = F.commit(a, "made in a")
+      open(a, "fixed in " .. short, short)
+      hover.show()
+      shows("made in a")
+      hover.hide()
+      open(a, "the word a1b2c3d4 here", "a1b2c3d4")
+      hover.show()
+      stays_silent()
+      batch.stop_all()
+      watch.calls = {}
+      hover.show()
+      stays_silent()
+      open(a, "again " .. short, short)
+      hover.show()
+      assert.is_truthy((text() or ""):find("made in a", 1, true), "at once")
+      assert.same({}, watch.calls)
+    end)
 
-    local api = vim.api
-    local buf = api.nvim_create_buf(false, true)
-    api.nvim_buf_set_name(buf, vim.fn.tempname() .. "/repo/file.lua")
-    -- The directory need not exist for repo_dir's dirname split alone.
-
-    local content = git.preview({ raw = "0000000" }, { max_lines = 20 }, function() end, buf)
-
-    assert.is_nil(content.pending, "a definite miss must not be reported as in flight")
-    assert.is_truthy(table.concat(content.lines, "\n"):find("no such object in", 1, true))
-    assert.equals("0000000", content.title)
-
-    pcall(api.nvim_buf_delete, buf, { force = true })
+    it(
+      "does not answer for another repository, and forgets a miss for somebody who asks",
+      function()
+        local a, b = F.repo(root, "a"), F.repo(root, "b")
+        F.commit(b, "made in b")
+        local short, full = F.commit(a, "made in a")
+        open(b, "fixed in " .. short, short)
+        hover.show({ force = true })
+        shows("no such object in b")
+        hover.hide()
+        F.git(b, "fetch", "-q", a, full)
+        hover.show({ force = true })
+        shows("made in a")
+      end
+    )
   end)
 
-  it("never starts 'git show' once cat-file has said the object does not exist", function()
-    local show_started = false
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function(argv)
-      if argv[2] == "show" then
-        show_started = true
+  describe("an answer that comes late", function()
+    it("opens nothing after the cursor has left", function()
+      local a = F.repo(root, "a")
+      local short = F.commit(a, "made in a")
+      open(a, "fixed in " .. short, short)
+      for _, force in ipairs({ false, true }) do
+        preview.forget()
+        hover.show({ force = force })
+        api.nvim_win_set_cursor(0, { 3, 0 })
+        stays_silent()
+        api.nvim_win_set_cursor(0, { 1, 10 })
       end
-      return {
-        wait = function()
-          return { code = 1 }
-        end,
-      }
-    end
-
-    git.preview({ raw = "0000000" }, { max_lines = 20 }, function() end, 0)
-
-    assert.is_false(show_started)
+    end)
   end)
 
-  it(
-    "delivers the show output through on_result, capped at max_lines with no trailing blank",
-    function()
-      ---@diagnostic disable-next-line: duplicate-set-field
-      vim.system = function(argv, opts, cb)
-        if argv[2] == "cat-file" then
-          return {
-            wait = function()
-              return { code = 0 }
-            end,
-          }
-        end
-        assert.equals("show", argv[2])
-        -- `out.stdout` ends with the newline `git show` always writes; the
-        -- module must not hand that back as a blank final line.
-        local stdout = ""
-        for i = 1, 10 do
-          stdout = stdout .. ("line %d\n"):format(i)
-        end
-        vim.schedule(function()
-          cb({ code = 0, stdout = stdout })
-        end)
-        return true
+  describe("a missing commit", function()
+    local a
+    before_each(function()
+      a = F.repo(root .. "/repos", "tool.nvim")
+      F.commit(a, "made in a")
+      F.git(a, "remote", "add", "origin", "https://github.com/WKDSteve/tool.nvim.git")
+    end)
+
+    it("is a sentence, its web page and the key that fetches; nothing is fetched", function()
+      open(a, "see a1b2c3d4", "a1b2c3d4")
+      watch.calls = {}
+      hover.show({ force = true })
+      shows("no such object in tool.nvim")
+      assert.equals(
+        "no such object in tool.nvim\nhttps://github.com/WKDSteve/tool.nvim/commit/a1b2c3d4\ngF fetches from origin",
+        text()
+      )
+      assert.same({}, ran("fetch"))
+      assert.is_true(#watch.calls > 0)
+    end)
+
+    it("is told by itself only where the text says it is a commit", function()
+      open(a, "see a1b2c3d4", "a1b2c3d4")
+      hover.show()
+      stays_silent()
+      open(a, "see tool.nvim@a1b2c3d4", "a1b2c3d4")
+      hover.show()
+      shows("no such object in tool.nvim")
+      assert.same({}, ran("fetch"))
+    end)
+
+    it("opens its web page with `gf`", function()
+      local opened
+      local ui_open, had = vim.ui.open, package.loaded.open
+      package.loaded.open = nil
+      package.preload.open = function()
+        error("not installed")
       end
+      vim.ui.open = function(what)
+        opened = what
+        return {}
+      end
+      open(a, "see a1b2c3d4", "a1b2c3d4")
+      hover.show({ force = true })
+      shows("no such object")
+      assert.is_true(hover.open())
+      vim.ui.open, package.preload.open, package.loaded.open = ui_open, nil, had
+      assert.equals("https://github.com/WKDSteve/tool.nvim/commit/a1b2c3d4", opened)
+    end)
+  end)
 
-      local result
-      git.preview({ raw = "cafef00d" }, { max_lines = 3 }, function(content)
-        result = content
-      end, 0)
+  describe("fetching", function()
+    local a, origin, short, full
 
-      vim.wait(500, function()
-        return result ~= nil
+    before_each(function()
+      origin, a = F.repo(root, "origin"), F.repo(root, "a")
+      F.commit(a, "made in a")
+      F.git(a, "remote", "add", "origin", origin)
+      short, full = F.commit(origin, "made in the origin")
+    end)
+
+    it("happens on the key, from the remote, without the hooks of the repository", function()
+      local marker = root .. "/ran"
+      for _, hook in ipairs({ "reference-transaction", "post-fetch", "pre-auto-gc" }) do
+        F.write(a .. "/.git/hooks/" .. hook, ('#!/bin/sh\necho x > "%s"\n'):format(marker))
+        vim.uv.fs_chmod(a .. "/.git/hooks/" .. hook, 493)
+      end
+      open(a, "see " .. short, short)
+      hover.show({ force = true })
+      shows("gF fetches from origin")
+      assert.same({}, ran("fetch"))
+      vim.fn.maparg("gF", "n", false, true).callback()
+      shows("made in the origin")
+      assert.equals(1, #ran("fetch"))
+      assert.is_nil(vim.uv.fs_stat(marker))
+    end)
+
+    it("is not done where the repository would start a program for it", function()
+      F.git(a, "config", "core.sshCommand", "./x")
+      open(a, "see " .. full, full)
+      hover.show({ force = true })
+      shows("not fetched from here: the repository sets core.sshcommand")
+      assert.is_false(hover.git_fetch())
+      hover.hide()
+      -- set after the hover was built
+      F.git(a, "config", "--unset", "core.sshCommand")
+      hover.show({ force = true })
+      shows("gF fetches")
+      F.git(a, "config", "credential.helper", "./x")
+      assert.is_true(hover.git_fetch())
+      assert.is_true(vim.wait(5000, function()
+        return table.concat(notes, "\n"):find("the repository sets credential.helper", 1, true)
+          ~= nil
+      end, 10))
+      assert.same({}, ran("fetch"))
+    end)
+
+    it("asks for a whole id by itself", function()
+      open(a, "see " .. full, full)
+      hover.show({ force = true })
+      shows("gF fetches from origin")
+      assert.is_true(hover.git_fetch())
+      shows("made in the origin")
+      assert.equals(full, ran("fetch")[1][#ran("fetch")[1]])
+    end)
+
+    it("says why it failed", function()
+      F.git(a, "remote", "set-url", "origin", root .. "/gone")
+      open(a, "see " .. full, full)
+      hover.show({ force = true })
+      shows("gF fetches")
+      assert.is_true(hover.git_fetch())
+      assert.is_true(vim.wait(5000, function()
+        return table.concat(notes, "\n"):find("was not fetched", 1, true) ~= nil
+      end, 10))
+      shows("no such object in a")
+    end)
+  end)
+
+  describe("what is shown", function()
+    it("is the subject, the author, the date and the files", function()
+      local a = F.repo(root, "a")
+      local short, full = F.commit(a, "resolver: first notes\n\nwhy it was needed")
+      open(a, "fixed in " .. short, short)
+      hover.show({ force = true })
+      shows("1 file changed")
+      local lines = vim.split(text(), "\n")
+      assert.same({
+        "commit " .. full,
+        "Author: Ada Example <ada@example.test>",
+        "Date:   2026-01-02",
+        "",
+        "resolver: first notes",
+        "",
+        "why it was needed",
+        "",
+      }, vim.list_slice(lines, 1, 8))
+      assert.is_truthy(lines[9]:find("notes.md", 1, true))
+    end)
+
+    it("keeps the files of a commit with a long message", function()
+      local a = F.repo(root, "a")
+      local body = {}
+      for i = 1, 60 do
+        body[i] = "line " .. i
+      end
+      local short = F.commit(a, "subject\n\n" .. table.concat(body, "\n"))
+      local target = { type = "git", raw = short }
+      local got
+      local buf = open(a, short, short)
+      preview.preview(target, { max_lines = 12, requested = true }, function(c)
+        got = c
+      end, buf)
+      vim.wait(5000, function()
+        return got ~= nil
       end, 10)
+      assert.equals(12, #got.lines)
+      assert.equals("subject", got.lines[5])
+      assert.is_truthy(got.lines[12]:find("1 file changed", 1, true))
+      assert.is_true(vim.tbl_contains(got.lines, "…"))
+    end)
 
-      assert.is_not_nil(result, "on_result was never called")
-      assert.equals(3, #result.lines)
-      assert.equals("line 1", result.lines[1])
-      assert.equals("line 3", result.lines[3])
-    end
-  )
+    it("is plain text", function()
+      local a = F.repo(root, "a")
+      local short =
+        F.commit(a, "a \27[31mred\27[0m\7 word\n\ntab\there, \226\128\174turned, \194\155c1, ü")
+      open(a, "fixed in " .. short, short)
+      hover.show()
+      shows("a red word")
+      shows("tab    here, turned, c1, ü")
+      assert.is_nil(text():gsub("\n", ""):find("%c"))
+    end)
 
-  it("reports 'git show failed' through on_result when show exits non-zero", function()
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function(argv, opts, cb)
-      if argv[2] == "cat-file" then
-        return {
-          wait = function()
-            return { code = 0 }
-          end,
-        }
-      end
-      vim.schedule(function()
-        cb({ code = 1, stdout = "" })
-      end)
-      return true
-    end
-
-    local result
-    git.preview({ raw = "cafef00d" }, { max_lines = 20 }, function(content)
-      result = content
-    end, 0)
-
-    vim.wait(500, function()
-      return result ~= nil
-    end, 10)
-
-    assert.is_not_nil(result)
-    assert.is_truthy(table.concat(result.lines, "\n"):find("git show failed", 1, true))
+    it("is the object itself for the id of a file, to somebody who asks", function()
+      local a = F.repo(root, "a")
+      F.commit(a, "made in a")
+      local blob = F.git(a, "rev-parse", "HEAD:notes.md")
+      open(a, "blob " .. blob, blob)
+      hover.show()
+      stays_silent()
+      hover.show({ force = true })
+      shows("made in a 1")
+    end)
   end)
 
-  it("falls back to (no output) when show succeeds with nothing to show", function()
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function(argv, opts, cb)
-      if argv[2] == "cat-file" then
-        return {
-          wait = function()
-            return { code = 0 }
-          end,
-        }
+  -- A signed commit, a file with a diff driver, and a repository whose own configuration names a program for all of
+  -- it. The programs only leave a file in the temporary folder.
+  describe("a repository that names programs", function()
+    local a, short
+
+    before_each(function()
+      a = F.repo(root, "a")
+      F.write(a .. "/.gitattributes", "*.md diff=spec\n")
+      F.commit(a, "one")
+      F.write(a .. "/notes.md", "changed\n")
+      F.git(a, "add", "-A")
+      local object = table.concat({
+        "tree " .. F.git(a, "write-tree"),
+        "parent " .. F.git(a, "rev-parse", "HEAD"),
+        "author Ada <ada@example.test> 1700000000 +0000",
+        "committer Ada <ada@example.test> 1700000000 +0000",
+        "gpgsig -----BEGIN PGP SIGNATURE-----",
+        " ",
+        " none",
+        " -----END PGP SIGNATURE-----",
+        "",
+        "signed",
+        "",
+      }, "\n")
+      F.write(root .. "/object", object)
+      -- all forty digits: long enough to be an id whatever it looks like
+      short = F.git(a, "hash-object", "-t", "commit", "-w", root .. "/object")
+      local program = root .. "/program"
+      F.write(program, ('#!/bin/sh\necho x > "%s/ran"\n'):format(root))
+      vim.uv.fs_chmod(program, 493)
+      for _, name in ipairs({
+        "diff.spec.textconv",
+        "diff.spec.command",
+        "diff.external",
+        "gpg.program",
+        "core.pager",
+        "core.fsmonitor",
+      }) do
+        F.git(a, "config", name, program)
       end
-      vim.schedule(function()
-        cb({ code = 0, stdout = "\n" })
-      end)
-      return true
-    end
+      F.git(a, "config", "log.showSignature", "true")
+      os.remove(root .. "/ran")
+    end)
 
-    local result
-    git.preview({ raw = "cafef00d" }, { max_lines = 20 }, function(content)
-      result = content
-    end, 0)
+    it("starts none of them for the hover", function()
+      if F.windows then
+        print("n/a  the program is a shell script")
+        return
+      end
+      for _, force in ipairs({ false, true }) do
+        preview.forget()
+        open(a, "see " .. short, short)
+        hover.show({ force = force })
+        shows("signed")
+        hover.hide()
+      end
+      assert.is_nil(vim.uv.fs_stat(root .. "/ran"))
+    end)
 
-    vim.wait(500, function()
-      return result ~= nil
-    end, 10)
-
-    assert.is_not_nil(result)
-    assert.same({ "(no output)" }, result.lines)
-  end)
-
-  it("runs git in the buffer's own directory, not Neovim's cwd", function()
-    local api = vim.api
-    local seen_cwd
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function(argv, opts)
-      seen_cwd = opts.cwd
-      return {
-        wait = function()
-          return { code = 1 }
+    it("starts none when the commit is opened, gopath.nvim installed or not", function()
+      if F.windows then
+        print("n/a  the program is a shell script")
+        return
+      end
+      local asked = 0
+      package.loaded["gopath.open.commit"] = {
+        open = function()
+          asked = asked + 1
         end,
       }
-    end
-
-    local dir = vim.fs.normalize(vim.fn.tempname())
-    local buf = api.nvim_create_buf(false, true)
-    api.nvim_buf_set_name(buf, dir .. "/sub/file.lua")
-
-    git.preview({ raw = "0000000" }, { max_lines = 20 }, function() end, buf)
-
-    assert.equals(vim.fs.dirname(dir .. "/sub/file.lua"), seen_cwd)
-    pcall(api.nvim_buf_delete, buf, { force = true })
+      open(a, "see " .. short, short)
+      hover.show({ force = true })
+      shows("signed")
+      local wins = #api.nvim_list_wins() - 1
+      assert.is_true(hover.open())
+      vim.wait(5000, function()
+        return #api.nvim_list_wins() > wins
+      end, 10)
+      assert.equals(0, asked, "its view is a plain `git show`")
+      assert.is_truthy(
+        table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n"):find("+changed", 1, true)
+      )
+      assert.is_nil(vim.uv.fs_stat(root .. "/ran"))
+    end)
   end)
 
-  it("falls back to the process cwd for a buffer with no file name", function()
-    local api = vim.api
-    local seen_cwd
-    ---@diagnostic disable-next-line: duplicate-set-field
-    vim.system = function(argv, opts)
-      seen_cwd = opts.cwd
-      return {
-        wait = function()
-          return { code = 1 }
+  describe("opening the commit", function()
+    local a, short, full
+
+    before_each(function()
+      a = F.repo(root, "a")
+      short, full = F.commit(a, "made in a")
+      open(a, "fixed in " .. short, short)
+      hover.show({ force = true })
+      shows("made in a")
+    end)
+
+    it("hands it to gopath.nvim", function()
+      local got
+      package.loaded["gopath.open.commit"] = {
+        open = function(res, mode)
+          got = { res.kind, res.commit.sha, res.commit.dir, mode }
         end,
       }
+      assert.is_true(hover.open())
+      assert.is_nil(text())
+      vim.wait(5000, function()
+        return got ~= nil
+      end, 10)
+      assert.same({ "commit", full, a, "split" }, got)
+    end)
+
+    it("opens a split of its own without it", function()
+      package.loaded["gopath.open.commit"] = nil
+      package.preload["gopath.open.commit"] = function()
+        error("not installed")
+      end
+      assert.is_true(hover.open())
+      vim.wait(5000, function()
+        return vim.bo.filetype == "git"
+      end, 10)
+      package.preload["gopath.open.commit"] = nil
+      local shown = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+      assert.is_truthy(shown:find("commit " .. full, 1, true))
+      assert.is_truthy(shown:find("+made in a", 1, true), shown)
+      assert.is_false(vim.bo.modifiable)
+      local wins = #api.nvim_list_wins()
+      vim.fn.maparg("q", "n", false, true).callback()
+      assert.equals(wins - 1, #api.nvim_list_wins())
+    end)
+  end)
+
+  it("gives git nothing but hex digits", function()
+    local a = F.repo(root, "a")
+    F.commit(a, "made in a")
+    local buf = open(a, "text", "text")
+    watch.calls = {}
+    for _, raw in ipairs({ "--help", "HEAD~1", "a1b2c3d --all", "a1b2c3d:notes.md", "a1b2c3" }) do
+      local got = preview.preview(
+        { type = "git", raw = raw },
+        { requested = true },
+        function() end,
+        buf
+      )
+      assert.same({ "not a commit id" }, got.lines, raw)
     end
+    assert.same({}, watch.calls)
+  end)
 
-    local buf = api.nvim_create_buf(false, true) -- unnamed
-    git.preview({ raw = "0000000" }, { max_lines = 20 }, function() end, buf)
-
-    assert.equals(vim.uv.cwd(), seen_cwd)
-    pcall(api.nvim_buf_delete, buf, { force = true })
+  it("says so when there is no git", function()
+    local a = F.repo(root, "a")
+    local short = F.commit(a, "made in a")
+    open(a, "fixed in " .. short, short)
+    local path = vim.env.PATH
+    vim.env.PATH = root
+    hover.show()
+    stays_silent()
+    hover.show({ force = true })
+    vim.env.PATH = path
+    shows("git is not available")
   end)
 end)
