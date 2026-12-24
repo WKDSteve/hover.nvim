@@ -73,4 +73,11 @@ describe("hover.preview.url title and description", function()
       .. '<meta content="a > b" name="description"></head>'
     assert.same("a > b", fetched()[2])
   end)
+
+  it("survives a character reference outside Unicode", function()
+    body = "<head><title>a&#99999999999;b&#xFFFFFFFFFF;c</title></head>"
+    assert.same("abc", fetched()[2])
+    url.reset()
+    assert.same({ "xy" }, url.page_text("<body><p>x&#4294967296;y</p></body>", {}))
+  end)
 end)

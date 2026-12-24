@@ -155,6 +155,15 @@ local ENTITIES = {
 }
 
 ---@internal
+--- The character a numeric reference names, or "" past the end of Unicode:
+--- `nr2char` raises above INT_MAX, and a page may write any number.
+---@param cp number|nil
+---@return string
+local function code_point(cp)
+  return (cp and cp <= 0x10FFFF) and vim.fn.nr2char(cp, true) or ""
+end
+
+---@internal
 --- Character references resolved, in one pass.
 ---
 --- **One `gsub` per form, and the named one last, because a pass does not
@@ -173,11 +182,11 @@ local ENTITIES = {
 local function unescape(s)
   s = s:gsub("&#[xX](%x+);", function(hex)
     local cp = tonumber(hex, 16)
-    return cp and vim.fn.nr2char(cp, true) or ""
+    return code_point(cp)
   end)
   s = s:gsub("&#(%d+);", function(dec)
     local cp = tonumber(dec)
-    return cp and vim.fn.nr2char(cp, true) or ""
+    return code_point(cp)
   end)
   return (
     s:gsub("&(%a[%w]*);", function(name)
