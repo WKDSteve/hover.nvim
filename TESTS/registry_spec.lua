@@ -277,7 +277,16 @@ describe("attaching", function()
     -- hover.nvim can be installed with none of its contributors, so a user
     -- must not pay for an autocmd that wakes on every CursorHold to find it
     -- has nothing to say.
+    -- `links` stays on: this buffer is no markdown, so there is no link to read.
     config.setup({ paths = { enabled = false }, git = { auto = false } })
+    autocmds.attach(buf)
+    assert.equals(0, hover_autocmds(buf))
+    vim.bo[buf].filetype = "markdown"
+    config.setup({
+      paths = { enabled = false },
+      git = { auto = false },
+      links = { enabled = false },
+    })
     autocmds.attach(buf)
     assert.equals(0, hover_autocmds(buf))
   end)
@@ -286,6 +295,64 @@ describe("attaching", function()
     config.setup({ paths = { enabled = true } })
     autocmds.attach(buf)
     assert.is_true(hover_autocmds(buf) > 0)
+  end)
+
+  describe("for the links hover reads itself", function()
+    ---@param opts table  on top of: bare paths and commit ids off
+    ---@param filetype string
+    ---@return integer
+    local function attached(opts, filetype)
+      config.reset()
+      config.setup(vim.tbl_deep_extend("force", {
+        paths = { enabled = false },
+        git = { auto = false },
+      }, opts))
+      vim.bo[buf].filetype = filetype
+      autocmds.detach_all()
+      autocmds.attach(buf)
+      return hover_autocmds(buf)
+    end
+
+    it("attaches in a markdown buffer, with no source registered", function()
+      assert.equals(1, attached({}, "markdown"))
+      assert.equals(1, attached({}, "quarto"))
+      assert.equals(0, attached({}, "lua"))
+    end)
+
+    it("does not where links are off, or none could open by itself", function()
+      assert.equals(0, attached({ links = { enabled = false, web = true } }, "markdown"))
+      assert.equals(0, attached({ auto_hover = false }, "markdown"))
+      -- a commit id is no link, and an address needs `links.web`
+      assert.equals(0, attached({ auto_hover = { "git", "url", "position" } }, "markdown"))
+      assert.equals(1, attached({ auto_hover = { "url" }, links = { web = true } }, "markdown"))
+      assert.equals(1, attached({ auto_hover = { "missing" } }, "markdown"))
+    end)
+
+    it("attaches in every buffer for addresses, once they open by themselves", function()
+      assert.equals(0, attached({ links = { web = true } }, "lua"))
+      assert.equals(1, attached({ links = { web = true }, auto_hover = { url = true } }, "lua"))
+      assert.equals(0, attached({ auto_hover = { url = true } }, "lua"))
+    end)
+
+    it("attaches in every buffer for a pin", function()
+      local pins = { { match = "wiki.example.test/*", show = "/tmp/page.pdf" } }
+      assert.equals(1, attached({ links = { pins = pins } }, "lua"))
+      assert.equals(0, attached({ links = { pins = pins }, auto_hover = false }, "lua"))
+    end)
+
+    it("reaches a buffer opened before links, or the type, were turned on", function()
+      assert.equals(0, attached({ links = { enabled = false } }, "markdown"))
+      require("hover.switches").set("links", true, { silent = true })
+      assert.equals(1, hover_autocmds(buf))
+
+      assert.equals(0, attached({ auto_hover = false }, "markdown"))
+      require("hover").set_auto("file")
+      assert.equals(1, hover_autocmds(buf))
+
+      assert.equals(0, attached({ auto_hover = false }, "markdown"))
+      require("hover").set_auto("all")
+      assert.equals(1, hover_autocmds(buf))
+    end)
   end)
 
   it("reaches a buffer it declined once a switch gives it something to show", function()

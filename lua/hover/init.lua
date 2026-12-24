@@ -3064,6 +3064,9 @@ function M.set_auto(which)
     -- A reader's own act, not the installation spec's -- stays explicit
     -- across sessions until set again. See `hover.persist.touch` (`LUA-87`).
     require("hover.persist").touch("auto_hover")
+    if value then
+      require("hover.bindings.autocmds").retry()
+    end
     return value and "every type opens by itself"
       or "nothing opens by itself (`:Hover show` still answers)"
   end
@@ -3079,6 +3082,9 @@ function M.set_auto(which)
   -- `subkey` parameter, and the module doc's account of the bug this once
   -- was (a single `:Hover auto <type>` persisting the whole table).
   require("hover.persist").touch("auto_hover", which)
+  if now then
+    require("hover.bindings.autocmds").retry()
+  end
   return ("%s %s by itself"):format(which, now and "opens" or "does not open")
 end
 
