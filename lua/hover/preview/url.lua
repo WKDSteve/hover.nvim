@@ -195,6 +195,50 @@ end
 local TAG_END = "%f[%s/>]"
 
 ---@internal
+--- The `content` of the page's `<meta name="description">`, or nil.
+---
+--- Read attribute by attribute, one tag at a time: a single pattern over the
+--- whole document ran from an earlier `<meta content=...>` into this tag, and
+--- ended a double-quoted value at its first apostrophe.
+---@param body string
+---@return string|nil
+local function meta_description(body)
+  local from = 1
+  while true do
+    local _, pos = body:find("<meta%f[%s/>]", from)
+    if not pos then
+      return nil
+    end
+    local name, content
+    pos = pos + 1
+    while true do
+      local _, after, key = body:find("^[%s/]*([^%s/>=\"']+)%s*", pos)
+      if not after then
+        break
+      end
+      pos = after + 1
+      local _, stop, _, value = body:find("^=%s*([\"'])(.-)%1", pos)
+      if not stop then
+        _, stop, value = body:find("^=%s*([^%s>\"']+)", pos)
+      end
+      if stop then
+        pos = stop + 1
+        key = key:lower()
+        if key == "name" then
+          name = value
+        elseif key == "content" then
+          content = value
+        end
+      end
+    end
+    if content and name and name:lower() == "description" then
+      return content
+    end
+    from = pos
+  end
+end
+
+---@internal
 --- Pull `<title>` and `<meta name="description">` out of an HTML body.
 --- Deliberately pattern-based: a hover does not justify a real HTML parser,
 --- and a miss degrades to "no title found" rather than being wrong.
@@ -210,8 +254,7 @@ local function extract_meta(body)
     end
   end
 
-  local description = body:match("<meta[^>]-name=[\"']description[\"'][^>]-content=[\"'](.-)[\"']")
-    or body:match("<meta[^>]-content=[\"'](.-)[\"'][^>]-name=[\"']description[\"']")
+  local description = meta_description(body)
   if description then
     description = unescape(vim.trim((description:gsub("%s+", " "))))
     if description == "" then
