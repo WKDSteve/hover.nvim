@@ -296,9 +296,12 @@ Three rules decide whether a per-buffer group is created at all:
   over one is always wrong. One check catches all of them, which a filetype
   blocklist could never keep up with.
 - **Nothing that could answer means no autocmd.** With `paths.enabled = false`,
-  no registered source, and no registered **position** preview with the
-  `positions` switch on, there is nothing to say, so no `CursorHold` is
-  installed rather than one that wakes to find that out. Missing the third
+  no commit ids, no registered source, and no registered **position** preview
+  with the `positions` switch on, there is nothing to say, so no `CursorHold`
+  is installed rather than one that wakes to find that out. With `links` on, a
+  markdown buffer still gets it as long as a type a link can lead to opens by
+  itself (`auto_hover`), and every buffer does once addresses do (`links.web`
+  with `auto_hover.url`) or a pin is set. Missing the third
   question is how the whole position-preview kind would silently do nothing
   in exactly the configuration someone would build to try it out.
 - **`mode = "manual"` installs the hide autocmds and no trigger.** That is the

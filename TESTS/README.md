@@ -77,6 +77,7 @@ what is left for a person (`judge` and `manual`).
 | `hover-open-routes` | — | `:Hover open` and `gf` with the system's opener and a player as stand-ins: neither plugin; a file and a link through the real open.nvim; a video through media.nvim's player; no opener: named, the hover stays. Linux, needs both plugins | the programs of the machine |
 | `hover-video-enter` | — | `<CR>` twice, once and three times on a real video (ffmpeg), the players and the question for the monitor slow stand-ins: one player at most, stopped by the second press, the still back, the editor answers in between; the same with the player of the system. Linux, needs media.nvim | the picture, the mpv window, two monitors |
 | `hover-ocr-fake` | — | `gO` with the real images.nvim and a tesseract stand-in: one start for the picture on screen, its text in the scratch split; no picture, no tesseract: said in one line | `hover-ocr` with the real tesseract |
+| `hover-links-trigger` | — | bare paths and commit ids off, no source registered, the real CursorHold: a markdown link and (with `links web`) an address open by themselves; no trigger in a buffer where no link could; `:Hover links on` and `:Hover auto <type>` reach the buffers opened before | — |
 
 The network in a sheet is a stub (`_G.net_stub` in `TESTS/sheets/_helpers.lua`
 replaces `lib.nvim.net.curl`): nothing is spawned or connected, the process

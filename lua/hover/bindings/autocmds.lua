@@ -72,14 +72,48 @@ local function hover()
   return mod
 end
 
+---@internal
+--- Whether a link hover finds by itself could open by itself in `bufnr`.
+---
+--- Two readings of its own, `hover.md_link` in a markdown buffer and
+--- `hover.bare_url` in any. Both need `links`, and both are asked with the
+--- type the target would have: a link nothing opens by itself is no reason to
+--- wake. An address needs `links.web` as well, or a pin that covers it, which
+--- then opens as the file it shows.
+---@param bufnr integer|nil
+---@return boolean
+local function link_could_open(bufnr)
+  local config = require("hover.config")
+  if not config.links_enabled() then
+    return false
+  end
+  if config.web_enabled() and config.auto_hover_for("url") then
+    return true
+  end
+  if
+    not (bufnr and require("hover.md_link").is_markdown(bufnr)) and not require("hover.pins").any()
+  then
+    return false
+  end
+  for _, name in ipairs(require("hover.classify").TYPES) do
+    -- Neither is what link syntax leads to here: an address was asked about
+    -- above, and a commit id is not written as a link.
+    if name ~= "url" and name ~= "git" and config.auto_hover_for(name) then
+      return true
+    end
+  end
+  return false
+end
+
 --- Whether anything installed could actually produce a hover.
 ---
 --- hover.nvim can be installed with none of its optional contributors, so a
---- user must not pay for autocmds that can never show anything. Three ways
+--- user must not pay for autocmds that can never show anything. Four ways
 --- to be useful, and at least one has to hold:
 ---
 ---  * a registered source (markdown.nvim's link scanner),
----  * bare-path detection or commit ids, which need nothing installed at all, or
+---  * bare-path detection or commit ids, which need nothing installed at all,
+---  * a link hover reads itself, in a buffer where one could open by itself, or
 ---  * a registered position preview, with the `positions` switch on.
 ---
 --- Previews are deliberately *not* checked. Every target type has a built-in
@@ -87,10 +121,11 @@ end
 --- image without any drawing provider still gets its dimensions and size
 --- from `preview.media`'s metadata path. A missing images.nvim or pdfport
 --- degrades a picture to a description; it never makes the hover useless.
+---@param bufnr? integer the buffer asked about; without one, what holds in every buffer
 ---@return boolean
-function M.anything_to_show()
+function M.anything_to_show(bufnr)
   local config = require("hover.config")
-  if config.paths_enabled() or config.git_auto() then
+  if config.paths_enabled() or config.git_auto() or link_could_open(bufnr) then
     return true
   end
   local registry = require("hover.registry")
@@ -125,10 +160,10 @@ function M.attach(bufnr)
   if vim.bo[bufnr].buftype ~= "" then
     return
   end
-  -- Nothing registered and bare paths off: no autocmd at all, rather than
-  -- one that wakes on every CursorHold to find there is nothing it can
-  -- answer with.
-  if not M.anything_to_show() then
+  -- Nothing registered, bare paths off and no link to read: no autocmd at
+  -- all, rather than one that wakes on every CursorHold to find there is
+  -- nothing it can answer with.
+  if not M.anything_to_show(bufnr) then
     declined[bufnr] = true
     return
   end
@@ -235,13 +270,10 @@ function M.enable()
 end
 
 --- Ask again for the buffers that were declined because nothing could answer
---- in them. For a switch that was just turned on: without this `:Hover paths on`
+--- in them. For a switch or an `auto_hover` type that was just turned on: without this `:Hover paths on`
 --- said that paths hover, and in every buffer opened before it none did.
 ---@return nil
 function M.retry()
-  if next(declined) == nil or not M.anything_to_show() then
-    return
-  end
   local waiting = vim.tbl_keys(declined)
   declined = {}
   for _, buf in ipairs(waiting) do
