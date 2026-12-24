@@ -297,6 +297,9 @@
 ---@field col? integer # Cursor column a position preview answered for, so `hover.next_position` can ask the same place again.
 ---@field position_nth? integer # Which answer for that place is on screen: 1-based, counting only contributions that answered.
 ---@field offset? integer # Lines skipped, for a text preview.
+---@field line? integer # Line the target named (`init.lua:42`).
+---@field line_end? integer # Last line, when the target named a range.
+---@field scrolled? boolean # The reader scrolled away from that line, so a re-render no longer returns to it.
 ---@field scroll_step? integer # Lines one scroll step advances: `scroll.step` of the text page on screen (a cut page shows one line less than its height).
 ---@field page? integer # 1-based page, for a PDF preview.
 ---@field resize? integer # Resize steps applied to this hover; the factor is `1.25^resize`. Set by `hover.resize`.

@@ -1365,6 +1365,10 @@ function M.show(opts)
     offset = 0,
     page = 1,
     requested = opts.force == true or nil,
+    -- The line the target named, for every later render of this hover
+    -- (`current_preview_opts`), until the reader scrolls away from it.
+    line = found.line,
+    line_end = found.line_end,
   }
 
   -- Deliberately not widened by `force`. Volume gates open for an explicit
@@ -2028,6 +2032,11 @@ local function current_preview_opts()
     opts.zoom_cy = _open.zoom_cy
     opts.requested = _open.requested
     opts.dir_expanded = _open.dir_expanded
+    -- A view still on the line its target named is built from that line again,
+    -- not from the offset it happens to show: a range stays a range.
+    if _open.line and not _open.scrolled then
+      opts.line, opts.line_end, opts.offset = _open.line, _open.line_end, 0
+    end
   end
   return opts
 end
@@ -2097,7 +2106,9 @@ function M.scroll(delta)
       return false
     end
     _open.offset = next_offset
+    _open.scrolled = true
     preview_opts.offset = next_offset
+    preview_opts.line, preview_opts.line_end = nil, nil
   end
 
   -- Bypass the cache: it is keyed by target identity, not by position, so a
