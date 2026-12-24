@@ -63,6 +63,9 @@ return {
       expect = [[not vim.tbl_contains(_G.curls()[2].argv, "-K")]],
       note = "without a credential",
     },
+    -- curl runs before the float is up (`placeholder_grace_ms`), and `q` is the hover's only while it is: typed earlier
+    -- it is Vim's own, a recording, and the float comes and stays.
+    { wait = [[_G.float() ~= nil]], note = "the float is up" },
     { keys = "q" },
     { wait = [[_G.float() == nil]] },
   },
