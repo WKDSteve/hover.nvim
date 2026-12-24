@@ -177,6 +177,20 @@ describe("hover.open without open.nvim", function()
     assert.is_truthy(table.concat(notes, "\n"):find("not allowed", 1, true))
   end)
 
+  it("does not give open.nvim a file: link to a program either", function()
+    local given = {}
+    package.loaded["open"] = {
+      open = function(_, what)
+        given[#given + 1] = what
+      end,
+    }
+    assert.is_false((open_target("windows", "file:///C:/dir/a.exe")))
+    assert.same({}, given)
+    assert.is_truthy(table.concat(notes, "\n"):find("not opened, the link names", 1, true))
+    assert.is_true((open_target("windows", URL)))
+    assert.same({ URL }, given)
+  end)
+
   it("reports a file: link to a program or another computer", function()
     local real_ui_open = vim.ui.open
     local shown = {}

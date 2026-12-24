@@ -1884,6 +1884,14 @@ end
 ---@param what string  The path or address of `target`
 ---@return boolean opened
 local function hand_over(target, what)
+  -- The system would run a program where it shows a document, and the link is only text in one. Asked before open.nvim
+  -- gets it: not every handler there asks.
+  local refused = require("lib.nvim.fs.open.is_program").link(what)
+  if refused then
+    require("hover.notify").warn(("not opened, the link %s: %s"):format(refused, what))
+    return false
+  end
+
   local ok_open, open = pcall(require, "open")
   if ok_open and type(open.open) == "function" then
     -- **A path asks for `default`, and never for the context-aware pick.**
@@ -1925,13 +1933,6 @@ local function hand_over(target, what)
       M.hide()
       return true
     end
-  end
-
-  -- The system would run a program where it shows a document, and the link is only text in one.
-  local refused = require("lib.nvim.fs.open.is_program").link(what)
-  if refused then
-    require("hover.notify").warn(("not opened, the link %s: %s"):format(refused, what))
-    return false
   end
 
   if vim.fn.has("win32") == 1 or vim.fn.has("wsl") == 1 then
