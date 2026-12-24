@@ -102,6 +102,8 @@ local function environment()
   end
   env.GIT_TERMINAL_PROMPT = "0"
   env.GIT_NO_LAZY_FETCH = "1"
+  -- For a git before 2.44, which does not know that name; unlike `protocol.allow` no repository can overrule it.
+  env.GIT_ALLOW_PROTOCOL = "none"
   return env
 end
 
