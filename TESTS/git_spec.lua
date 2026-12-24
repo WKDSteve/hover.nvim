@@ -194,6 +194,33 @@ describe("hover.preview.git.preview", function()
     assert.is_truthy(table.concat(result.lines, "\n"):find("git show failed", 1, true))
   end)
 
+  it("reports 'git show failed' for a killed git, whose code is 0", function()
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.system = function(argv, _opts, cb)
+      if argv[2] == "cat-file" then
+        return {
+          wait = function()
+            return { code = 0, signal = 0 }
+          end,
+        }
+      end
+      vim.schedule(function()
+        cb({ code = 0, signal = 9, stdout = "commit cafef00d\nAuthor: T" })
+      end)
+      return true
+    end
+
+    local result
+    git.preview({ raw = "cafef00d" }, { max_lines = 20 }, function(content)
+      result = content
+    end, 0)
+    vim.wait(500, function()
+      return result ~= nil
+    end, 10)
+
+    assert.same({ "git show failed" }, result.lines)
+  end)
+
   it("falls back to (no output) when show succeeds with nothing to show", function()
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.system = function(argv, opts, cb)
