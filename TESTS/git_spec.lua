@@ -609,6 +609,31 @@ describe("the commit hover", function()
     end)
   end)
 
+  it("takes no answer from a killed git, whose code is 0", function()
+    local a = F.repo(root, "a")
+    local short = F.commit(a, "made in a")
+    open(a, "fixed in " .. short, short)
+    local real = vim.system
+    vim.system = function(cmd, opts, on_exit)
+      if not vim.tbl_contains(cmd, "show") then
+        return real(cmd, opts, on_exit)
+      end
+      return real(cmd, opts, function(out)
+        out.code, out.signal = 0, 9
+        on_exit(out)
+      end)
+    end
+    hover.show()
+    stays_silent()
+    hover.show({ force = true })
+    shows("git show failed")
+    assert.is_nil(text():find("made in a", 1, true))
+    vim.system = real
+    hover.hide()
+    hover.show({ force = true })
+    shows("1 file changed")
+  end)
+
   it("gives git nothing but hex digits", function()
     local a = F.repo(root, "a")
     F.commit(a, "made in a")
