@@ -32,6 +32,11 @@ local autocmd = require("lib.nvim.bindings.autocmd")
 ---@type table<integer, { group: integer, ids: integer[] }>
 local installed = {}
 
+--- Buffers `attach` was asked for while nothing could answer in one, so a
+--- switch turned on later reaches them (`M.retry`).
+---@type table<integer, true>
+local declined = {}
+
 ---@internal
 --- Take back what `attach` installed for `bufnr`: every autocmd AND its record
 --- (`autocmd.delete`), then the group, which is empty by then.
@@ -124,8 +129,10 @@ function M.attach(bufnr)
   -- one that wakes on every CursorHold to find there is nothing it can
   -- answer with.
   if not M.anything_to_show() then
+    declined[bufnr] = true
     return
   end
+  declined[bufnr] = nil
 
   local group = autocmd.group("HoverBuf" .. bufnr, true)
   -- Asking for the group cleared it, records included, so a re-attach starts
@@ -227,6 +234,21 @@ function M.enable()
   end
 end
 
+--- Ask again for the buffers that were declined because nothing could answer
+--- in them. For a switch that was just turned on: without this `:Hover paths on`
+--- said that paths hover, and in every buffer opened before it none did.
+---@return nil
+function M.retry()
+  if next(declined) == nil or not M.anything_to_show() then
+    return
+  end
+  local waiting = vim.tbl_keys(declined)
+  declined = {}
+  for _, buf in ipairs(waiting) do
+    M.attach(buf)
+  end
+end
+
 --- Remove every autocmd this module installed, in every buffer -- with their
 --- records and groups, not just the autocmds.
 ---
@@ -237,6 +259,7 @@ end
 ---@return nil
 function M.detach_all()
   pcall(autocmd.group, "HoverEnable", true)
+  declined = {}
   local tracked = vim.tbl_keys(installed)
   for _, buf in ipairs(tracked) do
     forget(buf)
