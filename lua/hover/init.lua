@@ -1965,9 +1965,9 @@ function M.open()
     return hand_over(target, what)
   end
   -- nil: the question is on screen, and the float goes when the answer is yes
-  return require("hover.ask_program").before(what, function()
+  return require("lib.nvim.fs.open.ask_program")(what, function()
     return hand_over(target, what)
-  end) ~= false
+  end, require("hover.notify").warn) ~= false
 end
 
 --- Copy what the float shows: its lines into the unnamed register and onto
