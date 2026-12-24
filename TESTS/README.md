@@ -70,6 +70,13 @@ what is left for a person (`judge` and `manual`).
 | `hover-web-pdf-download` | — | a link whose page fetch (stub) answers `application/pdf`: one `curl -o` download (stand-in) with `--globoff` and the PDF Accept header; the stand-in writes nothing and the hover says the document did not download | a real PDF's first page (pdftoppm, an image provider) |
 | `hover-shot-browser` | — | `:Hover show` on a link with `links.shot` on and `links.shot.command` named: the browser (stand-in `chromium`) gets `--headless=new`, a `--screenshot` file in hover's cache and the link; it draws nothing and the hover says the page did not render | the lookup of an installed Chrome, a real picture |
 | `hover-focus-mouse` | `hover.nvim/hover-focus-maus-handpruefung-auswahl-rad-q-esc` | `:Hover focus` on a text hover, then through `nvim_input_mouse`: a drag selects words (Visual mode, snapshot) and `y` yanks exactly them; the wheel scrolls the float, not the window behind; `q` and `<Esc>` lead back to the origin window, the float stays up and the next cursor move closes it | a real mouse (a picture hover refusing to be entered is `focus_spec.lua`) |
+| `hover-auth-loopback` | — | the real curl against a server on 127.0.0.1 (`fixtures/loopback/server.py`, two https listeners and an http one, a certificate made for the run) that writes down the headers it gets: title and description in the hover; the credential (Bearer, and Basic with `user`) at the named host over https only: not at another host name or port, not over http, not after a redirect to another host or port, not with the variable unset, all with `location-trusted` in the reader's `.curlrc`; a redirect to http is not followed; the PDF download keeps the same rules. Linux with python3 and openssl | a real host behind a login |
+| `hover-board` | — | `:Hover dashboard` read off the drawn screen at 80x24 and 140x50: the frame whole on every row, `<Tab>` from row to row, each with its label, state and uncut command; `y` takes the command, typed it moves the switch, `<CR>` moves it back | whether it reads well |
+| `hover-zen` | — | `F` read off the drawn screen at both sizes: the same file line by line over the height, the pin in the title, one float; a cursor move leaves it; after `F` and `q` windows, view, options, buffers and keys are as before | a picture and a PDF page in zen |
+| `hover-switch-programs` | — | `pdf`, `shot`, `shot eager` and `office` typed, with curl, a browser and LibreOffice as stand-ins: off starts nothing, on starts the one program of its line, the trigger alone starts a browser only with `eager`; a missing program is named. Needs pdfport.nvim | the real programs |
+| `hover-open-routes` | — | `:Hover open` and `gf` with the system's opener and a player as stand-ins: neither plugin; a file and a link through the real open.nvim; a video through media.nvim's player; no opener: named, the hover stays. Linux, needs both plugins | the programs of the machine |
+| `hover-video-enter` | — | `<CR>` twice, once and three times on a real video (ffmpeg), the players and the question for the monitor slow stand-ins: one player at most, stopped by the second press, the still back, the editor answers in between; the same with the player of the system. Linux, needs media.nvim | the picture, the mpv window, two monitors |
+| `hover-ocr-fake` | — | `gO` with the real images.nvim and a tesseract stand-in: one start for the picture on screen, its text in the scratch split; no picture, no tesseract: said in one line | `hover-ocr` with the real tesseract |
 
 The network in a sheet is a stub (`_G.net_stub` in `TESTS/sheets/_helpers.lua`
 replaces `lib.nvim.net.curl`): nothing is spawned or connected, the process
@@ -77,6 +84,8 @@ guard stays strict, `curl` is not in `guard_allow`. The answers are data in
 `TESTS/sheets/fixtures/http/` (hosts under the reserved `example.test`). The
 exception is the live sheet `hover-http-preview-live`: it reaches
 `example.com` and nothing else (`live.hosts`), and never in the suite or on CI.
+The other exception never leaves the machine: `hover-auth-loopback` runs the real
+curl against its own server on 127.0.0.1.
 A program hover starts itself (curl for a download or an authenticated fetch,
 the browser of a page shot) is a recording stand-in (`fakes`) where its effect
 would leave the editor; the sheet reads its command line. git runs for real.
