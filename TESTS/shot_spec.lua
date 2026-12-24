@@ -203,6 +203,77 @@ describe("hover.preview.shot", function()
     end
   end)
 
+  describe("a picture the browser did not finish", function()
+    local PNG = "\137PNG\r\n\26\n" .. ("x"):rep(64) .. "\0\0\0\0IEND\174\66\96\130"
+    local page = {
+      type = "url",
+      raw = "https://example.com/killed",
+      url = "https://example.com/killed",
+    }
+    local real_system, real_provider
+    local out, answer
+
+    --- Render `page` with a browser that writes `bytes` and is then killed (code 0, a signal).
+    ---@param bytes string
+    local function render(bytes)
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.system = function(argv, _, on_exit)
+        for _, arg in ipairs(argv) do
+          out = arg:match("^%-%-screenshot=(.*)$") or out
+        end
+        local fd = assert(io.open(out, "wb"))
+        fd:write(bytes)
+        fd:close()
+        on_exit({ code = 0, signal = 9 })
+        return {}
+      end
+      local o = opts({ shot_command = "/fake/browser", requested = true })
+      shot.preview(page, o, function(content)
+        answer = content
+      end)
+      vim.wait(2000, function()
+        return answer ~= nil
+      end, 5)
+    end
+
+    before_each(function()
+      out, answer = nil, nil
+      real_system, real_provider = vim.system, package.loaded["lib.nvim.image_preview"]
+      package.loaded["lib.nvim.image_preview"] = {
+        detect = function()
+          return "fake-provider"
+        end,
+      }
+    end)
+
+    after_each(function()
+      vim.system = real_system
+      package.loaded["lib.nvim.image_preview"] = real_provider
+      if out then
+        os.remove(out)
+      end
+    end)
+
+    it("is not shown, not cached and not left on disk", function()
+      render(PNG:sub(1, 40))
+      assert.is_truthy(table.concat(answer.lines, "\n"):find("did not render", 1, true))
+      assert.is_nil(shot.cached(page))
+      assert.is_nil(vim.uv.fs_stat(out))
+    end)
+
+    it("is not adopted from an earlier session", function()
+      render(PNG)
+      assert.same(out, shot.cached(page), "a whole picture counts, killed browser or not")
+      shot.reset()
+      assert.same(out, shot.cached(page), "and outlives the session")
+      shot.reset()
+      local fd = assert(io.open(out, "wb"))
+      fd:write(PNG:sub(1, 40))
+      fd:close()
+      assert.is_nil(shot.cached(page))
+    end)
+  end)
+
   it("stops and closes a pending render's timer when another page cancels it (PERF-62)", function()
     -- `cancel()` is reached from inside `M.preview` the moment a second,
     -- different page is asked for while the first is still waiting out its
