@@ -125,6 +125,51 @@ describe("hover.open without open.nvim", function()
     end
   end)
 
+  it("hands the web page of a commit that is missing here over the same way", function()
+    local page = "https://github.com/WKDSteve/tool.nvim/commit/a1b2c3d4"
+    local git = require("hover.preview.git")
+    local known, preview = git.known, git.preview
+    git.known = function()
+      return { status = "missing", dir = "/repos/tool.nvim", url = page, at = 0 }
+    end
+    git.preview = function()
+      return { lines = { "no such object in tool.nvim", page }, transient = true }
+    end
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "see a1b2c3d4" })
+    vim.api.nvim_win_set_cursor(0, { 1, 6 })
+    local done, err = pcall(function()
+      for _, os_name in ipairs({ "windows", "wsl" }) do
+        assert.is_true(hover.show({ force = true }))
+        local opened
+        local seen = started(os_name, function()
+          opened = hover.open()
+        end)
+        assert.is_true(opened)
+        assert.same({ { "rundll32.exe", "url.dll,FileProtocolHandler", page } }, seen, os_name)
+      end
+      -- open.nvim gets it as an address, not as a path
+      local asked = {}
+      package.loaded["open.registry"] = {
+        list_keys = function()
+          return { "default" }
+        end,
+      }
+      package.loaded["open"] = {
+        open = function(handler, what)
+          asked[#asked + 1] = { handler = handler, what = what }
+        end,
+      }
+      assert.is_true(hover.show({ force = true }))
+      assert.is_true(hover.open())
+      assert.same({ { what = page } }, asked)
+    end)
+    package.loaded["open.registry"] = nil
+    git.known, git.preview = known, preview
+    if not done then
+      error(err, 0)
+    end
+  end)
+
   it("does not open the handler of another scheme", function()
     local opened, seen = open_target("windows", "foo-bar:x")
     assert.is_false(opened)
