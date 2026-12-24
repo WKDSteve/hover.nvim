@@ -882,8 +882,24 @@ describe("a pinned hover", function()
       assert.is_true(float.is_open(), event .. " closed a pinned float")
     end
     hover.pin()
+    api.nvim_buf_set_lines(0, 0, -1, false, { "one two" })
+    api.nvim_win_set_cursor(0, { 1, 4 })
     api.nvim_exec_autocmds("CursorMoved", {})
     assert.is_false(float.is_open(), "released, the next move takes it")
+  end)
+
+  it("a move from before the float, reported late, does not close it", function()
+    -- Neovim reports a move on the next pass of its main loop: here the cursor stands where it stood when the float
+    -- opened. The real events are on the sheet hover.directory-expand.
+    api.nvim_buf_set_lines(0, 0, -1, false, { "one two" })
+    api.nvim_win_set_cursor(0, { 1, 4 })
+    always("first")
+    hover.show()
+    api.nvim_exec_autocmds("CursorMoved", {})
+    assert.is_true(float.is_open(), "nothing moved since it opened")
+    api.nvim_win_set_cursor(0, { 1, 0 })
+    api.nvim_exec_autocmds("CursorMoved", {})
+    assert.is_false(float.is_open(), "a move closes it")
   end)
 
   it("is closed by those events once released", function()

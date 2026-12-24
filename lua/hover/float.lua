@@ -425,16 +425,49 @@ function M.size()
 end
 
 ---@internal
+--- What a window shows: `WinScrolled` stands for a change of one of these.
+---@param win integer
+---@return table
+local function view_of(win)
+  return api.nvim_win_call(win, function()
+    vim.fn.winline() -- brings the first line up to date after a move that was not drawn yet
+    local v = vim.fn.winsaveview()
+    return {
+      v.topline,
+      v.topfill,
+      v.leftcol,
+      v.skipcol,
+      api.nvim_win_get_width(win),
+      api.nvim_win_get_height(win),
+    }
+  end)
+end
+
+---@internal
+--- Whether the running `WinScrolled` is about `win` and no other window.
+---@param win integer
+---@return boolean
+local function only_scrolled(win)
+  for id in pairs(vim.v.event) do
+    if id ~= "all" and id ~= tostring(win) then
+      return false
+    end
+  end
+  return vim.v.event[tostring(win)] ~= nil and api.nvim_win_is_valid(win)
+end
+
+---@internal
 --- Dismiss on the next thing the user does. `CursorMoved` alone is not enough: leaving insert mode or switching
 --- windows must also clear it, or a stale hover outlives the context it described.
 ---
---- `hold` is where the cursor stands when the dismissal is put back after a visit to the float (`M.unfocus`): going
---- back to the origin window makes Neovim report a `CursorMoved` there on the next pass of its main loop, although
---- the cursor did not move in that window. That report is not "the next thing the user does", so a `CursorMoved`
---- with the cursor still in `hold.win` at `hold.pos` is skipped; the first real move clears `hold` and closes.
+--- Neovim reports `CursorMoved` and `WinScrolled` on the next pass of its main loop. A move from before the float (a
+--- mapping that moves and then shows the hover, keys typed faster than the loop turns) or the way back from a visit to
+--- it (`M.unfocus`) is therefore reported while the float is open. That is not "the next thing the user does": a
+--- report is skipped while the cursor and the view of its window are the ones of this moment.
 ---@param opts Hover.FloatOpts
----@param hold? { win: integer, pos: integer[] }
-local function install_dismiss(opts, hold)
+local function install_dismiss(opts)
+  local win = api.nvim_get_current_win()
+  local cursor, view = api.nvim_win_get_cursor(win), view_of(win)
   if _augroup then
     pcall(api.nvim_del_augroup_by_id, _augroup)
   end
@@ -446,9 +479,12 @@ local function install_dismiss(opts, hold)
       if _pinned then
         return
       end
-      if hold and args.event == "CursorMoved" and api.nvim_get_current_win() == hold.win then
-        local ok, pos = pcall(api.nvim_win_get_cursor, hold.win)
-        if ok and pos[1] == hold.pos[1] and pos[2] == hold.pos[2] then
+      if args.event == "CursorMoved" and api.nvim_get_current_win() == win then
+        if vim.deep_equal(api.nvim_win_get_cursor(win), cursor) then
+          return
+        end
+      elseif args.event == "WinScrolled" and only_scrolled(win) then
+        if vim.deep_equal(view_of(win), view) then
           return
         end
       end
@@ -699,9 +735,7 @@ function M.unfocus(stay)
     pcall(api.nvim_set_current_win, state.origin)
   end
   if M.is_open() and _opts then
-    local cur = api.nvim_get_current_win()
-    local ok, pos = pcall(api.nvim_win_get_cursor, cur)
-    install_dismiss(_opts, ok and { win = cur, pos = pos } or nil)
+    install_dismiss(_opts)
   end
   if state.on_leave then
     pcall(state.on_leave)
