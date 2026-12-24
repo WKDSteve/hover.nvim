@@ -79,6 +79,13 @@ return {
     docs = "docs/FEATURES/SHOT.md",
   },
   {
+    id = "hover.board",
+    title = ":Hover dashboard shows the mode and every switch with its command, and changes them",
+    surface = { "command:Hover dashboard" },
+    perf = "skip:starts no process: a float of text",
+    docs = "docs/commands.md",
+  },
+  {
     id = "hover.pins",
     title = "A link pinned to a file of your own shows that file",
     perf = "skip:starts no process: the pinned file is read",
