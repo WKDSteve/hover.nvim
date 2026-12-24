@@ -48,6 +48,8 @@
 --- new one for a few seconds, and move whichever new one looks like a real
 --- player rather than a toast notification.
 
+local ps_refusal = require("hover.preview.ps_refusal")
+
 local M = {}
 
 ---@internal
@@ -421,6 +423,8 @@ function M._launch(platform, detected)
 
   local argv, ext
   if platform == "windows" then
+    -- No policy switch: the script runs under the machine's execution policy, and a refusal is
+    -- reported (`preview.ps_refusal`).
     argv, ext =
       {
         "powershell.exe",
@@ -428,8 +432,6 @@ function M._launch(platform, detected)
         "-NonInteractive",
         "-WindowStyle",
         "Hidden",
-        "-ExecutionPolicy",
-        "Bypass",
         "-File",
       }, ".ps1"
   elseif platform == "macos" then
@@ -476,7 +478,9 @@ function M._launch(platform, detected)
   -- `vim.system` call here did not survive to actually run the poll --
   -- plain `vim.system` (async, no `:wait()`) already does not block the
   -- editor, which is the only thing detaching was for in the first place.
-  pcall(vim.system, argv, {})
+  pcall(vim.system, argv, { text = true }, function(result)
+    ps_refusal.check(result)
+  end)
 end
 
 return M

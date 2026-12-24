@@ -134,6 +134,7 @@ is about that module specifically, as opposed to the module merely being
 | `preview/monitor.lua` | `monitor_spec.lua` | added by the 2026-09-18 audit; `M.detect_async` (no `wait()`, answer on the main loop) since 2026-11-21; the OS scripts themselves are excluded, see below |
 | `preview/office.lua` | `office_spec.lua` | added by the 2026-09-18 audit — the module exported `M.reset()` with a doc comment saying it exists for tests, and had none |
 | `preview/playback.lua` | `playback_spec.lua` | |
+| `preview/ps_refusal.lua` | `ps_policy_spec.lua` | no policy switch in the helper argv; a refusal by the execution policy is said once, matched without the translated text |
 | `preview/shot.lua` | `shot_spec.lua`, `shot_cancel_spec.lua` | |
 | `preview/text.lua` | `bare_path_spec.lua`, `registry_spec.lua` | |
 | `preview/url.lua` | `url_spec.lua`, `url_meta_spec.lua` | |

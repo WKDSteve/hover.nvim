@@ -229,9 +229,16 @@ off, a name that misses on PATH is tried again against the install locations
 Windows actually puts it in — `%ProgramFiles%\VideoLAN\VLC\vlc.exe` and the
 `(x86)` twin, today.
 
-None of the three ever reports failure. Each writes a disposable script to
-`stdpath("cache")` and runs it hidden: centres the window when it can, and
-changes nothing from the plain fallback above when it cannot.
+Each writes a disposable script to `stdpath("cache")` and runs it hidden:
+centres the window when it can, and changes nothing from the plain fallback
+above when it cannot, without a word.
+
+One failure is said, on Windows. The script (and `preview.monitor`'s) is a
+`.ps1` run under the machine's execution policy; hover.nvim passes no
+`-ExecutionPolicy` switch. Where the policy refuses local, unsigned scripts
+(`Restricted`, the default of Windows PowerShell on a client, and `AllSigned`)
+a warning appears once per session, and no player is placed on the terminal's
+screen.
 
 Everything from here describes `video.playback = "inline"`: it decodes a
 short run with `media.frames()`,
