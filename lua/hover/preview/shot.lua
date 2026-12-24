@@ -196,6 +196,26 @@ local function say(target, note, pending)
   return content
 end
 
+---@internal
+--- Whether a file on disk is a whole PNG: the signature in front and the `IEND` chunk at the end.
+--- A browser that is killed while it writes (the timeout, the OOM killer) leaves the first part of
+--- the picture, and the cache would serve that part for `shot_cache_days`. The exit code cannot tell
+--- it apart: a browser that hangs *after* a complete picture is killed as well.
+---@param path string
+---@return boolean
+local function looks_complete(path)
+  local fd = io.open(path, "rb")
+  if not fd then
+    return false
+  end
+  local head = fd:read(8)
+  local size = fd:seek("end")
+  fd:seek("set", math.max(0, size - 12))
+  local tail = fd:read(12) or ""
+  fd:close()
+  return head == "\137PNG\r\n\26\n" and tail:sub(5, 8) == "IEND"
+end
+
 --- The rendered page for this target, if one is already on disk.
 ---
 --- Never starts a browser, and that is the whole contract: `hover.zoom` asks
@@ -219,7 +239,7 @@ function M.cached(target, opts)
     -- where it would be. Same move `preview.office` makes, and what lets the
     -- cache outlive the session at all.
     local candidate = output_path(url, key)
-    if uv.fs_stat(candidate) then
+    if looks_complete(candidate) then
       png = candidate
       _shots[key] = candidate
     end
@@ -370,7 +390,8 @@ local function render(target, url, key, opts, on_result)
         return
       end
       _running = nil
-      if not uv.fs_stat(out) then
+      if not looks_complete(out) then
+        pcall(os.remove, out)
         -- The browser's own exit code is unhelpfully cheerful about a page
         -- that never loaded, so the file is the verdict: either there is a
         -- picture or there is not.
