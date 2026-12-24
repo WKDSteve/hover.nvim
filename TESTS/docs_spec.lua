@@ -236,6 +236,7 @@ local NUMBER = {
   eleven = 11,
   twelve = 12,
   thirteen = 13,
+  fourteen = 14,
 }
 
 --- Every spelled-out count of `noun` a document claims, with the line it

@@ -1,39 +1,21 @@
 ---@module 'hover.bare_git'
----@brief A git object id under the cursor, on explicit request only.
+---@brief A commit id under the cursor.
 ---@description
---- A 7-to-40 character hex string in a commit message, a log, a review or a
---- bisect transcript is a target: `git show --stat` of it says what that
---- commit did, without leaving the buffer.
+--- `a1b2c3d` in a log, a review or a commit message, and `repo@a1b2c3d` as task notes write it, name a commit:
+--- `hover.preview.git` says what it did.
 ---
---- **Why this one never fires on a timer, unlike every other target class.**
---- Knowing whether a hex string *is* an object means asking git, and asking
---- git means starting git. Measured on this machine:
+--- Reading the form is free and happens here; asking git happens there. The form itself is
+--- `lib.nvim.git.commit_ref`: 7 to 40 hex digits with a digit and a letter, so `deadbeef`, `facade` and `1234567` are
+--- words and numbers. Behind `repo@` the form is explicit, and any hex digits count.
 ---
----     git cat-file -e   (hit)     40.9 ms
----     git cat-file -e   (miss)    41.1 ms
----     git show --stat             40.9 ms
+--- Two readings of the same line:
 ---
---- Forty-one milliseconds, and the miss costs the same as the hit — there is
---- no cheap way to ask. For comparison, the whole bare-path pipeline was
---- reworked in this repository because a miss there cost 13 ms, and that was
---- considered a wall. Three times the wall, on a trigger that fires after
---- every keystroke followed by quiet, is not a feature, it is a stutter.
+---   * **asked for** (`:Hover show`): that form, and also a run of hex digits it declines (`deadbeef`, one end of
+---     `a1b2c3d..e4f5a6b`). Somebody who asks about it is owed an answer.
+---   * **by itself** (`git.auto`): that form only, and not where the text around it says it is something else -- a
+---     colour (`#a1b2c3d4`), a part of a path or an address, a value in a query, a number (`12e10000`). An id already
+---     known to be no commit here is no target either, so whatever else has something to say about the place does.
 ---
---- So this class is reached from `show({ force = true })` and nothing else:
---- `:Hover show`, or a key bound to it. That is the same bargain the rest of
---- the plugin already makes for expensive answers — `links web fetch`
---- discloses, `office convert` starts LibreOffice, and neither happens
---- unasked. This one goes further because its cost cannot be gated behind a
---- switch the way those can: a switch would only move the decision, not the
---- 41 ms.
----
---- **The shape test is free and runs first**, so the ask only happens for
---- text that could plausibly be an object id: hex, 7 to 40 characters, and
---- not a fragment of a longer word. `deadbeef` in prose still costs a git
---- call — there is no way around that — but only when someone asked about
---- `deadbeef` specifically.
----
----@see hover.bare_path
 ---@see hover.preview.git
 
 local M = {}
@@ -41,12 +23,7 @@ local M = {}
 local api = vim.api
 
 ---@internal
---- The hex run the cursor is inside, or nil.
----
---- Bounded by non-hex characters rather than by whitespace: a SHA in
---- `fixes: a1b2c3d4` or `[a1b2c3d4]` is the same SHA. The bounds are also why
---- a 41-character run answers nil rather than its first 40 -- that is not an
---- object id with punctuation around it, it is something else.
+--- The run of hex digits the cursor is inside, or nil: 7 to 40 of them, a letter among them, and no part of a word.
 ---@param line string
 ---@param col integer 0-based
 ---@return string|nil
@@ -54,8 +31,7 @@ local function hex_run_at(line, col)
   if type(line) ~= "string" or line == "" then
     return nil
   end
-  local char = line:sub(col + 1, col + 1)
-  if not char:match("%x") then
+  if not line:sub(col + 1, col + 1):match("%x") then
     return nil
   end
 
@@ -78,26 +54,46 @@ local function hex_run_at(line, col)
   end
 
   local run = line:sub(first, last)
-  if #run < 7 or #run > 40 then
-    return nil
-  end
-  -- All-digits is a number: a line count, a year, a port. Requiring at least
-  -- one a-f costs a small number of real short SHAs and saves asking git
-  -- about every long integer in a log.
-  if not run:match("%a") then
+  if #run < 7 or #run > 40 or not run:match("%a") then
     return nil
   end
   return run
 end
 
---- The hex run under the cursor, if it looks like an object id.
----
---- Pure and free: no process is started here. Confirming that the object
---- *exists* is `hover.preview.git`'s job, because that is the part that
---- costs 41 ms and it belongs on the far side of the force gate.
+---@internal
+--- Whether the text around a reference leaves it a commit id: see "by itself" above.
+---@param line string
+---@param ref Lib.Git.CommitRefToken
+---@return boolean
+local function stands_alone(line, ref)
+  local before = ref.first > 1 and line:sub(ref.first - 1, ref.first - 1) or ""
+  local after = line:sub(ref.last + 1, ref.last + 1)
+  if before:match("[#/\\&=%%%$+~]") or after:match("[/\\=%%&]") then
+    return false
+  end
+  return ref.repo ~= nil or not ref.sha:match("^%d+[eE]%d+$")
+end
+
+--- The commit reference at a column of a line, by form alone.
+---@param line string
+---@param col integer 0-based
+---@param opts? { force?: boolean } `force`: asked for.
+---@return Lib.Git.CommitRef|nil
+function M.ref_at(line, col, opts)
+  local force = opts ~= nil and opts.force == true
+  local ref = require("lib.nvim.git.commit_ref").token_at(line, col + 1)
+  if ref and (force or stands_alone(line, ref)) then
+    return { sha = ref.sha, repo = ref.repo, to = ref.to }
+  end
+  local run = force and hex_run_at(line, col) or nil
+  return run and { sha = run } or nil
+end
+
+--- The commit reference under the cursor. No process is started here.
 ---@param bufnr? integer
+---@param opts? { force?: boolean }
 ---@return Hover.Source|nil
-function M.under_cursor(bufnr)
+function M.under_cursor(bufnr, opts)
   if not bufnr or bufnr == 0 then
     bufnr = api.nvim_get_current_buf()
   end
@@ -109,21 +105,27 @@ function M.under_cursor(bufnr)
   local pos = api.nvim_win_get_cursor(win)
   local row, col = pos[1], pos[2]
   local line = api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1]
-  local run = hex_run_at(line, col)
-  if not run then
+  local ref = line and M.ref_at(line, col, opts)
+  if not ref then
     return nil
   end
 
+  local preview = require("hover.preview.git")
+  local commit = preview.commit_of(ref, bufnr)
+  if not (opts and opts.force) and preview.nothing_to_say(commit) then
+    return nil
+  end
   return {
-    target = run,
+    target = (ref.repo and ref.repo .. "@" or "") .. ref.sha,
     col = col,
     col_end = col,
     lnum = row,
     kind = "git",
+    commit = commit,
   }
 end
 
---- Exposed for the spec suite: the shape test on its own, without a buffer.
+--- Exposed for the spec suite: the hex run on its own, without a buffer.
 ---@param line string
 ---@param col integer 0-based
 ---@return string|nil
