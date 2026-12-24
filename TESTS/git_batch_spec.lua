@@ -1,4 +1,4 @@
----@diagnostic disable: need-check-nil
+---@diagnostic disable: need-check-nil, duplicate-set-field
 -- TESTS/git_batch_spec.lua -- `hover.git_batch`: one running git answers "is this a commit", and goes away.
 
 local here = debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or "./"
@@ -89,6 +89,35 @@ describe("hover.git_batch", function()
     vim.env.GIT_CEILING_DIRECTORIES = root
     assert.equals("failed", (check(root .. "/plain", "a1b2c3d4")))
     vim.env.GIT_CEILING_DIRECTORIES = nil
+  end)
+
+  it("asks no remote for a missing object, whatever the repository allows itself", function()
+    if F.windows then
+      print("n/a  the marker is written by a shell")
+      return
+    end
+    local dir = F.repo(root, "one")
+    F.commit(dir, "first")
+    local marker = root .. "/ran"
+    local env
+    local counted = vim.system
+    vim.system = function(cmd, opts, ...)
+      env = opts and opts.env or env
+      return counted(cmd, opts, ...)
+    end
+    F.git(dir, "config", "core.repositoryFormatVersion", "1")
+    F.git(dir, "config", "extensions.partialClone", "origin")
+    F.git(dir, "config", "remote.origin.promisor", "true")
+    F.git(dir, "config", "remote.origin.url", "ext::touch " .. marker)
+    F.git(dir, "config", "protocol.ext.allow", "always")
+    env = nil
+    assert.equals("missing", (check(dir, ("a1b2c3d4"):rep(5))))
+    vim.system = counted
+    vim.wait(300)
+    -- Two locks, because a git knows the first one only since 2.44: named here, as either is enough for this git.
+    assert.equals("1", env.GIT_NO_LAZY_FETCH)
+    assert.equals("none", env.GIT_ALLOW_PROTOCOL)
+    assert.is_nil(vim.uv.fs_stat(marker))
   end)
 
   it("ends the process when nobody asks any more, and keeps few of them", function()
