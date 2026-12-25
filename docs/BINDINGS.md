@@ -35,8 +35,10 @@ require("hover").enable({ keymaps = { show = { "<leader>k", "K" } } })
 require("hover").enable({ keymaps = { show = false } })
 ```
 
-The key is bound once, by the first `enable()` that finds the hover on: `setup()` alone does not
-bind it, and neither does a later `enable()` in the same session.
+The key is bound by the first `enable()` that finds the hover on, or when the hover is switched on
+later (`:Hover mode auto`, `:Hover mode manual`); `setup()` alone does not bind it. A later `enable()`
+that names another key binds that one and gives the old one back, with the mapping it had before. A
+key you have mapped yourself since then is left alone.
 
 ### Borrowed — bound only while a float is on screen
 
