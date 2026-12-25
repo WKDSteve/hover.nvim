@@ -215,7 +215,11 @@ function M.borrow(content, handlers)
   -- scrolling has two keys of its own either way.
   for _, lhs in ipairs(M.keylist(cfg.open_keys)) do
     take(seen, lhs, function()
-      hover().open()
+      local opened, reason = hover().open()
+      -- Without a reason the opener has already said what went wrong.
+      if not opened and reason then
+        require("hover.notify").info(reason)
+      end
     end, "hover: open what this hover is showing")
   end
 

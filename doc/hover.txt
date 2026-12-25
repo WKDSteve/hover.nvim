@@ -294,7 +294,8 @@ never hold a mapping of its own.
                               See `:Hover ocr`
   F                           full screen, and back. Bound for every hover
                               that has a target
-  gf                          open what the float shows. See `:Hover open`
+  gf                          open what the float shows, or say that there is
+                              nothing to open. See `:Hover open`
   gF                          fetch a missing commit from `origin`. Bound only
                               while a hover says one is missing
   <CR>, ., ,, <Right>, <Left> video transport, only over a hover that can
