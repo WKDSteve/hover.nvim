@@ -257,6 +257,26 @@ describe("hover.health, configuration diagnostics", function()
     assert.is_true(any_contains(calls.warn, "manual mode with no key bound"))
   end)
 
+  it("names a call that binds the key, not one that only configures it", function()
+    config.setup({ mode = "manual" })
+    local calls = run()
+    local line
+    for _, entry in ipairs(calls.warn) do
+      if entry.msg:find("manual mode with no key bound", 1, true) then
+        line = entry.advice[2]
+      end
+    end
+    assert.is_truthy(line)
+
+    local keymaps = require("hover.bindings.keymaps")
+    keymaps.teardown()
+    assert(loadstring(line))()
+    local mapped = vim.fn.maparg("<leader>k", "n", false, true)
+    keymaps.teardown()
+    require("hover.bindings.autocmds").detach_all()
+    assert.equals("Hover: show what is under the cursor", mapped.desc)
+  end)
+
   it("does not warn about manual mode once a show key is bound", function()
     config.setup({ mode = "manual", keymaps = { show = "<leader>k" } })
     local calls = run()

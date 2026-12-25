@@ -253,8 +253,8 @@ local function check_config()
     local show = type(keymaps) == "table" and keymaps.show
     if not show or show == "" or (type(show) == "table" and #show == 0) then
       health.warn("manual mode with no key bound to show a hover", {
-        "`:Hover show` works, but a key is what this mode is for:",
-        '  require("hover").setup({ keymaps = { show = "<leader>k" } })',
+        "`:Hover show` works, but a key is what this mode is for. The first `enable()` binds it:",
+        '  require("hover").enable({ mode = "manual", keymaps = { show = "<leader>k" } })',
       })
     end
   end
