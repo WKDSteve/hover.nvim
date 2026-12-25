@@ -244,3 +244,9 @@ rather than assuming it clean:
 errors/pending in both counts, confirmed stable across two consecutive runs
 before and after. `stylua --check` and `luacheck lua plugin` — the exact
 commands `.github/workflows/ci.yml` runs — are clean.
+
+## The data of the machine
+
+`minimal_init.lua` loads `isolate.lua`: a spec sees none of the variables that name data, git has none of its
+pointers and reads no global or system config, the home folder is an empty one on Windows, and `stdpath()` points
+into a throwaway folder outside a child editor of testing.nvim. `isolation_spec.lua` proves it with a decoy folder.
