@@ -631,16 +631,37 @@ function M.fetch(commit, on_done)
   end)
 end
 
----@param win integer The window that was asked for. Closed before git has answered, nothing opens.
+--- A check for the answer of git: is the reader still where they asked from, and `win`, the window of the hover,
+--- still there? A split takes the focus, so an answer that comes after they have gone on opens nothing and says so.
+---@param win integer
+---@param title string
+---@return fun(): boolean
+local function still_there(win, title)
+  local from, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  return function()
+    if
+      api.nvim_win_is_valid(win)
+      and api.nvim_get_current_win() == from
+      and api.nvim_win_get_buf(from) == buf
+    then
+      return true
+    end
+    notify.info(("%s is not opened: you have left the place you asked from"):format(title))
+    return false
+  end
+end
+
+---@param win integer The window of the hover, which is split.
 ---@param record Hover.CommitRecord
 ---@param title string
-local function open_split(win, record, title)
+---@param there fun(): boolean
+local function open_split(win, record, title, there)
   show(record.dir, record.full, true, function(res)
-    if not api.nvim_win_is_valid(win) then
-      return
-    end
     if not res.ok then
       notify.warn(("%s: git show failed"):format(title))
+      return
+    end
+    if not there() then
       return
     end
     local buf = api.nvim_create_buf(false, true)
@@ -674,8 +695,9 @@ function M.open(commit, win)
   end
   local title = name_of(commit)
   local ok, view = pcall(require, "gopath.open.commit")
+  local there = still_there(win, title)
   scan(record.dir, function(settings)
-    if not api.nvim_win_is_valid(win) then
+    if not there() then
       return
     end
     if
@@ -696,7 +718,7 @@ function M.open(commit, win)
         return
       end
     end
-    open_split(win, record, title)
+    open_split(win, record, title, there)
   end)
   return true
 end

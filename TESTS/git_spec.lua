@@ -716,6 +716,79 @@ describe("the commit hover", function()
       assert.equals(0, asked)
     end)
 
+    -- The reader has gone on while git is at work: at its settings, or at the commit itself.
+    for _, gone in ipairs({ "to another window", "to another buffer", "and closed the window" }) do
+      it("opens nothing, and says so, once the reader went " .. gone, function()
+        local git = require("lib.nvim.git")
+        local real = git.run_async
+        local asked = 0
+        local buf = api.nvim_get_current_buf()
+        for _, verb in ipairs({ "config", "show" }) do
+          local asked_from = api.nvim_get_current_win()
+          vim.cmd("split")
+          local other = api.nvim_get_current_win()
+          api.nvim_set_current_win(asked_from)
+          api.nvim_win_set_buf(asked_from, buf)
+          api.nvim_win_set_cursor(asked_from, { 1, 10 })
+          package.loaded["gopath.open.commit"] = {
+            open = function()
+              asked = asked + 1
+            end,
+          }
+          if verb == "show" then
+            package.loaded["gopath.open.commit"] = nil
+            package.preload["gopath.open.commit"] = function()
+              error("not installed")
+            end
+          end
+          hover.show({ force = true })
+          shows("made in a")
+          notes = {}
+          local answered, at, wins = false, nil, nil
+          git.run_async = function(args, opts, on_done)
+            if not vim.tbl_contains(args, verb) then
+              return real(args, opts, on_done)
+            end
+            return real(args, opts, function(res)
+              if gone == "to another window" then
+                api.nvim_set_current_win(other)
+              elseif gone == "to another buffer" then
+                vim.cmd("enew")
+              else
+                api.nvim_win_close(asked_from, true)
+              end
+              at, wins = api.nvim_get_current_win(), #api.nvim_list_wins()
+              on_done(res)
+              answered = true
+            end)
+          end
+          local ok, err = pcall(function()
+            assert.is_true(hover.open())
+            assert.is_true(vim.wait(5000, function()
+              return answered
+            end, 10))
+            -- the settings come first: give what follows them the time to arrive
+            vim.wait(500, function()
+              return #api.nvim_list_wins() > wins
+            end, 10)
+          end)
+          git.run_async = real
+          package.preload["gopath.open.commit"] = nil
+          assert.is_true(ok, err)
+          assert.equals(wins, #api.nvim_list_wins(), verb)
+          assert.equals(at, api.nvim_get_current_win(), verb)
+          assert.are_not.equal("git", vim.bo.filetype)
+          assert.is_truthy(
+            table.concat(notes, "\n"):find("not opened", 1, true),
+            verb .. ": " .. vim.inspect(notes)
+          )
+          vim.cmd("silent! only")
+          api.nvim_win_set_buf(0, buf)
+        end
+        assert.equals(0, asked)
+      end)
+    end
+
     it("opens a split of its own without it", function()
       package.loaded["gopath.open.commit"] = nil
       package.preload["gopath.open.commit"] = function()

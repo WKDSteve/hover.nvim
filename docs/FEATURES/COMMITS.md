@@ -23,6 +23,14 @@ Neovim's working directory. A buffer without a file uses the working directory.
 `$REPOS_DIR/repos`). `repo` is a name and never a path, so nothing outside those
 folders is reached.
 
+## When `gf` opens nothing
+
+The patch is read without blocking the editor, and a split takes the focus. So
+hover.nvim looks at where you are when git has answered: with the window of the
+hover closed, another window current or another buffer in it, nothing opens and
+a message says so. Ask again from where you want it. With gopath.nvim this holds
+up to the hand-over; from there on the view is gopath.nvim's.
+
 ## Why it may open by itself
 
 A git start was once measured at 41 ms, and that kept this class on `:Hover show`

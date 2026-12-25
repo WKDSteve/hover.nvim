@@ -33,6 +33,10 @@ name below `$REPOS_DIR`. A hex word that is no commit opens nothing by itself;
 `:Hover show` says so. For a commit that is missing here the float names its
 web page, and `gF` fetches it from the remote `origin` -- nothing else does.
 
+`gf` in the float opens the whole commit in a split. If you have gone to another
+window or buffer before git has answered, nothing opens and a message says so;
+with gopath.nvim installed that holds until it takes over.
+
 ==============================================================================
 2. REQUIREMENTS                                            *hover-requirements*
 
