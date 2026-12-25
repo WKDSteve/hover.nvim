@@ -275,10 +275,10 @@ range.
 
 ## Autocmds
 
-Eight augroups. The first two are the trigger and are cleared and rebuilt on
+Nine augroups. The first two are the trigger and are cleared and rebuilt on
 every `enable()` — which is what makes `enable()` idempotent. So is
-`HoverPersist`. The other five belong to a float that is on screen, or to the
-session, and are created the first time they are needed.
+`HoverPersist`. The other six belong to a float that is on screen, to the
+`:Hover status` board, or to the session, and are created the first time they are needed.
 
 | Group | Event | Scope | Does |
 | --- | --- | --- | --- |
@@ -293,6 +293,7 @@ session, and are created the first time they are needed.
 | `HoverMedia` | `VimLeavePre` | global, once per session | delete the PNGs rasterized from PDF pages |
 | `HoverPersist` | `VimLeavePre` | global, once per session | write `mode`, `auto_hover` and every switch to disk, when `persist` is on |
 | `HoverPlayback` | `VimLeavePre` | global, once per session | stop the audio-only mpv an **inline** played video hover started — a float torn down by `:qa` never runs its own `on_close`. A `"window"` playback's mpv is not this: `media.core.player` keeps its own `VimLeavePre` backstop for that, inside media.nvim. Without mpv at all, `<CR>` hands the file to the system's own player (`preview.external`) instead, and there is no backstop for that one anywhere — nothing here ever held a process to stop, on `:qa` or otherwise, so there is nothing a `VimLeavePre` could reach for either |
+| `hover_status_dwell` | `CursorMoved`, `CursorMovedI`, `BufLeave`, `WinClosed` | the `:Hover status` board's buffer | restart the countdown of the explanation tooltip on a row; drop it when the board is left |
 
 Three rules decide whether a per-buffer group is created at all:
 
