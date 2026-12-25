@@ -497,50 +497,66 @@ function M.is_borrowing()
   return #_held > 0
 end
 
----@type boolean Guard for an idempotent `setup()`; module-local, not global.
-local _owned = false
+---@type table<string, boolean> Keys `setup()` has bound; module-local, not global.
+local _owned = {}
+
+local SHOW_DESC = "Hover: show what is under the cursor"
+
+---@internal
+--- Delete one owned key, unless somebody else has mapped it since.
+---@param lhs string
+---@return nil
+local function unown(lhs)
+  if vim.fn.maparg(lhs, "n", false, true).desc == SHOW_DESC then
+    pcall(vim.keymap.del, "n", lhs)
+  end
+  _owned[lhs] = nil
+end
 
 --- Bind the keymaps the user configured this plugin to own.
 ---
---- Idempotent, and every entry is individually disableable through
---- `keymaps.<name> = false` -- which is also the default, so a plugin that
---- never asked for a key never gets one.
+--- Callable again: a key already bound is left as it is, one the configuration names now is bound, and one it no
+--- longer names is handed back. Every entry is individually disableable through `keymaps.<name> = false` -- which
+--- is also the default, so a plugin that never asked for a key never gets one.
 ---@return nil
 function M.setup()
-  if _owned then
-    return
-  end
   local keymaps = require("hover.config").get().keymaps
   if type(keymaps) ~= "table" then
     return
   end
-  _owned = true
 
+  local wanted = {}
   for _, lhs in ipairs(M.keylist(keymaps.show)) do
-    pcall(vim.keymap.set, "n", lhs, function()
-      -- `force`, because a key pressed on purpose is not the volume problem
-      -- the switches exist to solve: it answers for a web link with the web
-      -- switch off, and in `mode = "manual"`, which is the mode it is for.
-      hover().show({ force = true })
-    end, { desc = "Hover: show what is under the cursor" })
+    wanted[lhs] = true
+  end
+  for _, lhs in ipairs(vim.tbl_keys(_owned)) do
+    if not wanted[lhs] then
+      unown(lhs)
+    end
+  end
+
+  for lhs in pairs(wanted) do
+    if not _owned[lhs] then
+      _owned[lhs] = pcall(vim.keymap.set, "n", lhs, function()
+        -- `force`, because a key pressed on purpose is not the volume problem
+        -- the switches exist to solve: it answers for a web link with the web
+        -- switch off, and in `mode = "manual"`, which is the mode it is for.
+        hover().show({ force = true })
+      end, { desc = SHOW_DESC }) or nil
+    end
   end
 end
 
 --- Drop the owned keymaps, so a re-`setup()` binds them afresh. Paired with
---- `setup()` for a teardown-then-setup cycle (`PRIN-01`: the flag is
+--- `setup()` for a teardown-then-setup cycle (`PRIN-01`: the record is
 --- module-local, never a global).
---- CDX: no caller anywhere in lua/ or TESTS/ -- verify this is still wanted
+--- CDX: no caller anywhere in lua/ -- verify this is still wanted
 --- as public API (e.g. for a host's reload cycle) before trimming it.
 ---@return nil
 function M.teardown()
-  if not _owned then
-    return
+  for _, lhs in ipairs(vim.tbl_keys(_owned)) do
+    unown(lhs)
   end
-  local keymaps = require("hover.config").raw().keymaps
-  for _, lhs in ipairs(M.keylist(type(keymaps) == "table" and keymaps.show or nil)) do
-    pcall(vim.keymap.del, "n", lhs)
-  end
-  _owned = false
 end
 
 return M
