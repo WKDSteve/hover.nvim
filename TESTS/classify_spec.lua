@@ -97,14 +97,48 @@ describe("hover.classify, deciding by shape before any filesystem call", functio
       vim.fn.has, vim.fn.getcwd, vim.uv.fs_stat = has, getcwd, stat
     end)
 
-    it("is an address where a page or its parts are written", function()
-      local web = { "html", "css", "scss", "javascript", "typescript", "vue", "svelte" }
-      for _, filetype in ipairs(web) do
-        local t = classify.classify("//cdn.example.com/a.js", "C:/web/index.html", filetype)
-        assert.equals("url", t.type, filetype)
+    for _, filetype in ipairs({
+      "html",
+      "htmldjango",
+      "php",
+      "astro",
+      "vue",
+      "svelte",
+      "css",
+      "scss",
+      "sass",
+      "less",
+      "javascript",
+      "javascriptreact",
+      "typescript",
+      "typescriptreact",
+    }) do
+      it("is an address in " .. filetype, function()
+        local t = classify.classify("//cdn.example.com/a.js", "C:/web/index", filetype)
+        assert.equals("url", t.type)
         assert.equals("https://cdn.example.com/a.js", t.url)
+        assert.same({}, stats)
+      end)
+    end
+
+    it("is no address in a comment of php, and not looked at", function()
+      local buf = vim.api.nvim_create_buf(false, true)
+      vim.api.nvim_set_current_buf(buf)
+      vim.bo[buf].filetype = "php"
+      local found = {}
+      for _, line in ipairs({ "//server/share/a.md", "//see docs/a.md" }) do
+        vim.api.nvim_buf_set_lines(buf, 0, -1, false, { line })
+        vim.api.nvim_win_set_cursor(0, { 1, 3 })
+        found[#found + 1] = require("hover.bare_path").under_cursor(buf, { force = true })
       end
-      assert.same({}, stats)
+      vim.api.nvim_buf_delete(buf, { force = true })
+      assert.same({}, found)
+      assert.same(
+        {},
+        vim.tbl_filter(function(path)
+          return path:find("server", 1, true) ~= nil
+        end, stats)
+      )
     end)
 
     it("is the path of a file on another computer elsewhere, and not looked at", function()

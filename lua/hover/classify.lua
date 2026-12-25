@@ -151,15 +151,25 @@ function M.is_foreign(path, source_path)
   return host ~= host_of(source_path or "") and host ~= host_of(vim.fn.getcwd())
 end
 
---- Filetypes in which `//host/x` is an address without its scheme.
+--- Filetypes in which `//host/x` is an address without its scheme: a page, its
+--- parts, and what is mostly the template of one. In php and the scripts `//`
+--- starts a comment, too; a comment is no link, and a bare word under the cursor
+--- is not looked up as an address (`hover.bare_path`).
 local WEB_FILETYPES = {
   html = true,
-  css = true,
-  scss = true,
-  javascript = true,
-  typescript = true,
+  htmldjango = true,
+  php = true,
+  astro = true,
   vue = true,
   svelte = true,
+  css = true,
+  scss = true,
+  sass = true,
+  less = true,
+  javascript = true,
+  javascriptreact = true,
+  typescript = true,
+  typescriptreact = true,
 }
 
 --- Whether `path`, made of the folder `base` and a text from a document, is on
