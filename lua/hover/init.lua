@@ -246,6 +246,23 @@ function M.setup(opts, layer)
   return config.setup(opts, layer)
 end
 
+---@internal
+--- What a hover that is on needs. For `enable()`, and for `set_mode()`: an `enable()` under `mode = "off"` stops
+--- before this.
+---@return nil
+local function install()
+  local registered = false
+  for _, contributor in ipairs(require("hover.registry").contributors()) do
+    registered = registered or contributor.name == "hover.tasks"
+  end
+  -- Once: registering again would move it behind every position registered since.
+  if not registered then
+    require("hover.tasks").setup()
+  end
+  keys.setup()
+  require("hover.bindings.autocmds").enable()
+end
+
 --- Switch the hover on: install the trigger autocmds, the configured
 --- keymaps and the `:Hover` command, and attach to buffers already open.
 ---
@@ -268,9 +285,7 @@ function M.enable(opts)
   if not config.is_enabled() then
     return
   end
-  require("hover.tasks").setup()
-  keys.setup()
-  require("hover.bindings.autocmds").enable()
+  install()
 end
 
 --- Install the hover autocmds for one buffer. Hosts normally let `enable()`
@@ -3114,9 +3129,7 @@ function M.set_mode(mode, opts)
   if mode == "off" then
     M.hide()
   else
-    -- `enable()` under `mode = "off"` stops before it binds the configured keys.
-    keys.setup()
-    require("hover.bindings.autocmds").enable()
+    install()
   end
 
   if not opts.silent then
