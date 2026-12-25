@@ -65,6 +65,18 @@ local function filetree_listing()
 end
 
 ---@internal
+--- The task-id hover needs tasks.nvim. Asked without loading it, the way `hover.tasks` looks for it.
+---@return nil
+local function tasks_hover()
+  local ok, req = pcall(require, "lib.nvim.require")
+  if ok and req.installed and req.installed("tasks_nvim.resolve", { repo = "tasks.nvim" }) then
+    health.ok("tasks_nvim: available (hover on a task id)")
+  else
+    health.info("tasks_nvim: not installed -- a task id under the cursor has no hover")
+  end
+end
+
+---@internal
 --- What one contributor registered, in words -- "2 sources, 1 preview".
 ---
 --- Spelled out rather than tabulated because the question behind it is a
@@ -660,6 +672,7 @@ function M.check()
   soft("media", "frame", "a video shows its size, not a still from it")
   soft("gopath.resolve", "resolve_at_cursor", "truncated paths (`...nvim/init.lua`) do not resolve")
   filetree_listing()
+  tasks_hover()
   soft(
     "ui.kit",
     nil,
