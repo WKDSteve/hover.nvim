@@ -595,3 +595,34 @@ describe("hover.health, links.pins and links.auth", function()
     assert.is_true(any_contains(run().warn, "$HOVER_HEALTH_TOKEN is not set (or unusable)"))
   end)
 end)
+
+describe("hover.health, tasks.nvim", function()
+  it("has its line, and asking does not load the plugin", function()
+    local req = require("lib.nvim.require")
+    local real, there, asked = req.installed, false, nil
+    req.installed = function(mod, opts)
+      if mod == "tasks_nvim.resolve" then
+        asked = opts and opts.repo
+      end
+      return there
+    end
+
+    local calls, restore = fake_health()
+    local ok_absent = pcall(health.check)
+    restore()
+
+    there = true
+    local loaded_before = package.loaded["tasks_nvim.resolve"]
+    local present, restore_present = fake_health()
+    local ok_present = pcall(health.check)
+    restore_present()
+    req.installed = real
+
+    assert.is_true(ok_absent)
+    assert.is_true(ok_present)
+    assert.is_true(any_contains(calls.info, "tasks_nvim: not installed"))
+    assert.is_true(any_contains(present.ok, "tasks_nvim: available"))
+    assert.are.equal("tasks.nvim", asked)
+    assert.are.equal(loaded_before, package.loaded["tasks_nvim.resolve"])
+  end)
+end)
