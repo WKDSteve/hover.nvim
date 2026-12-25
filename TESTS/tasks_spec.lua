@@ -103,4 +103,45 @@ describe("hover.tasks", function()
     tasks.setup()
     assert.is_nil(registry.position_at(0, 1, 0))
   end)
+
+  describe("with a hover that started off", function()
+    local hover = require("hover")
+
+    local function off()
+      require("hover.bindings.autocmds").detach_all()
+      require("hover.config").reset()
+      vim.g.hover_disable = nil
+    end
+    before_each(off)
+    after_each(off)
+
+    it("is registered when the hover is switched on", function()
+      fake({}, nil)
+      hover.enable({ mode = "off" })
+      assert.is_false(registry.has_positions())
+
+      hover.set_mode("auto", { silent = true })
+
+      assert.is_true(registry.has_positions())
+    end)
+
+    it("keeps its place among the positions when the mode changes", function()
+      fake({ { kind = "task", title = "T", path = "gone.md" } }, "a/b")
+      hover.enable()
+      registry.register("other", {
+        positions = {
+          function()
+            return { lines = { "other" } }
+          end,
+        },
+      })
+
+      hover.set_mode("manual", { silent = true })
+      hover.set_mode("off", { silent = true })
+      hover.set_mode("auto", { silent = true })
+
+      local _, name = registry.position_at(0, 1, 0)
+      assert.are.equal("hover.tasks", name)
+    end)
+  end)
 end)
