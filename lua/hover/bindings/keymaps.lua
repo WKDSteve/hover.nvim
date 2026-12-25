@@ -501,27 +501,81 @@ function M.is_borrowing()
   return #_held > 0
 end
 
----@type table<string, boolean> Keys `setup()` has bound; module-local, not global.
+---@class Hover.OwnedKey
+---@field raw string The key as Neovim stores it (`lhsraw`), which a later change of `mapleader` does not move.
+---@field saved? table The global mapping it displaced, restored when the key is given up.
+
+---@type table<string, Hover.OwnedKey> Keys `setup()` has bound; module-local, not global.
 local _owned = {}
 
 local SHOW_DESC = "Hover: show what is under the cursor"
 
 ---@internal
---- Delete one owned key, unless somebody else has mapped it since.
+--- The global normal-mode mapping a test accepts. Not `maparg`: that answers with a buffer-local mapping of the
+--- current buffer first, and an owned key is a global one.
+---@param list table[] what `nvim_get_keymap("n")` returned
+---@param accept fun(map: table): boolean
+---@return table|nil
+local function find_map(list, accept)
+  for _, map in ipairs(list) do
+    if accept(map) then
+      return map
+    end
+  end
+  return nil
+end
+
+---@internal
+--- Bind one owned key, remembering the mapping it displaces.
+---@param lhs string
+---@return nil
+local function own(lhs)
+  local before = vim.api.nvim_get_keymap("n")
+  local function rhs()
+    -- `force`, because a key pressed on purpose is not the volume problem
+    -- the switches exist to solve: it answers for a web link with the web
+    -- switch off, and in `mode = "manual"`, which is the mode it is for.
+    hover().show({ force = true })
+  end
+  if not pcall(vim.keymap.set, "n", lhs, rhs, { desc = SHOW_DESC }) then
+    return
+  end
+  local bound = find_map(vim.api.nvim_get_keymap("n"), function(map)
+    return map.callback == rhs
+  end)
+  if not bound then
+    return
+  end
+  local raw = bound.lhsraw
+  _owned[lhs] = {
+    raw = raw,
+    -- Never one of our own (the same key spelled twice, a reloaded module): it would outlive the configuration.
+    saved = find_map(before, function(map)
+      return map.lhsraw == raw and map.desc ~= SHOW_DESC
+    end),
+  }
+end
+
+---@internal
+--- Give one owned key up and restore what it displaced, unless somebody else has mapped or deleted it since.
 ---@param lhs string
 ---@return nil
 local function unown(lhs)
-  if vim.fn.maparg(lhs, "n", false, true).desc == SHOW_DESC then
-    pcall(vim.keymap.del, "n", lhs)
-  end
+  local key = _owned[lhs]
   _owned[lhs] = nil
+  local bound = find_map(vim.api.nvim_get_keymap("n"), function(map)
+    return map.lhsraw == key.raw and map.desc == SHOW_DESC
+  end)
+  if bound and pcall(vim.keymap.del, "n", bound.lhs) and key.saved then
+    pcall(vim.fn.mapset, "n", false, key.saved)
+  end
 end
 
 --- Bind the keymaps the user configured this plugin to own.
 ---
 --- Callable again: a key already bound is left as it is, one the configuration names now is bound, and one it no
---- longer names is handed back. Every entry is individually disableable through `keymaps.<name> = false` -- which
---- is also the default, so a plugin that never asked for a key never gets one.
+--- longer names is handed back, with the mapping it had before. Every entry is individually disableable through
+--- `keymaps.<name> = false` -- which is also the default, so a plugin that never asked for a key never gets one.
 ---@return nil
 function M.setup()
   local keymaps = require("hover.config").get().keymaps
@@ -533,21 +587,30 @@ function M.setup()
   for _, lhs in ipairs(M.keylist(keymaps.show)) do
     wanted[lhs] = true
   end
-  for _, lhs in ipairs(vim.tbl_keys(_owned)) do
+  local drop, add = {}, {}
+  for lhs in pairs(_owned) do
     if not wanted[lhs] then
-      unown(lhs)
+      drop[#drop + 1] = lhs
     end
   end
-
   for lhs in pairs(wanted) do
     if not _owned[lhs] then
-      _owned[lhs] = pcall(vim.keymap.set, "n", lhs, function()
-        -- `force`, because a key pressed on purpose is not the volume problem
-        -- the switches exist to solve: it answers for a web link with the web
-        -- switch off, and in `mode = "manual"`, which is the mode it is for.
-        hover().show({ force = true })
-      end, { desc = SHOW_DESC }) or nil
+      add[#add + 1] = lhs
     end
+  end
+  if #drop + #add == 0 then
+    return
+  end
+
+  -- A float on screen holds keys of its own: one of them would be taken for the user's mapping and restored later.
+  if M.is_borrowing() then
+    hover().hide()
+  end
+  for _, lhs in ipairs(drop) do
+    unown(lhs)
+  end
+  for _, lhs in ipairs(add) do
+    own(lhs)
   end
 end
 
