@@ -313,6 +313,7 @@
 ---@field pinned? boolean # Taken out of the cursor's hands: the trigger neither replaces nor closes it.
 ---@field requested? boolean # This float was opened by an explicit request (`:Hover show`, a `keymaps.show` key) rather than by the trigger. Remembered rather than only passed, so a re-render is a continuation of it: a screenshot asked for stays a screenshot after `F`.
 ---@field image_path? string # The picture drawn into the float right now, if any: what `hover.copy` takes. Recorded by `present`.
+---@field copy_lines? string[] # What `hover.copy` takes instead of the float's lines -- see `Hover.Content.copy_lines`.
 ---@field copy_refused? string # Why `hover.copy` has nothing to take right now (a playing video, a placeholder). Recorded by `present`.
 ---@field paged? boolean # This hover shows a *paged* document, so `scroll` turns pages rather than moving by lines and `zoom` re-renders rather than crops. Recorded by `present` from the content, because the target type stopped being an accurate proxy once a link could answer with a PDF.
 ---@field zen? boolean # Rendered against the editor's own size rather than the configured box, and centred. Set by `hover.zen`; the resize level still multiplies on top of it.
@@ -489,6 +490,7 @@
 ---@field pending? boolean # Provisional; an async result replaces it (and it is not cached).
 ---@field cancel? fun() # With `pending`: ends the process behind it. Called when nobody waits for the answer any more.
 ---@field quiet? boolean # With `pending`: no placeholder, however long it takes.
+---@field copy_lines? string[] # What `:Hover copy` takes instead of the float's text: the web address of a missing commit.
 ---@field git_fetch? boolean # The commit is missing here and its repository has a remote to ask; drives `git_keys.fetch`.
 ---@field transient? boolean # Final, and shown, but not cached: built from a kept page whose refresh is still out.
 

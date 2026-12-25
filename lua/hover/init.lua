@@ -1026,6 +1026,7 @@ local function present(content)
   if _open then
     _open.image_path = content.image_path
     _open.tail_marker = content.tail_marker
+    _open.copy_lines = content.copy_lines
     -- How far one line-scroll step goes: a cut text page shows a line less than its height.
     _open.scroll_step = content.scroll and content.scroll.offset ~= nil and content.scroll.step
       or nil
@@ -2202,7 +2203,8 @@ end
 ---
 --- **The float's buffer, not the content it was built from.** What the reader
 --- sees is what is copied: a scrolled text preview gives the lines on screen,
---- not the file's first twenty.
+--- not the file's first twenty. One exception: a missing commit gives its web address alone, the one thing in that
+--- float to take elsewhere.
 ---
 --- **The answer comes through `report`**: the register is set at once, but
 --- the clipboard is written without blocking the editor, so whether it took
@@ -2217,7 +2219,8 @@ function M.copy(report)
     return report(false, "no hover to copy")
   end
   local buf = float.buf()
-  local lines = buf and api.nvim_buf_get_lines(buf, 0, -1, false) or {}
+  -- A preview may name what there is to take, where its other lines are only said about it.
+  local lines = _open.copy_lines or buf and api.nvim_buf_get_lines(buf, 0, -1, false) or {}
   local target = _open.target
   require("hover.copy").take({
     image_path = _open.image_path,

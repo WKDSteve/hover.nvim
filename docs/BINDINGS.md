@@ -47,7 +47,7 @@ key you have mapped yourself since then is left alone.
 | `dismiss_keys` | `q`, `<Esc>` | **every** hover | dismiss this hover until the cursor reaches another target |
 | `open_keys` | `gf` | **every** hover; says so where nothing opens | open what the float is showing, then close it |
 | `git_keys.fetch` | `gF` | a hover about a commit that is not in the repository | fetch from its remote `origin`, then show the commit |
-| `copy_keys.copy` | `Y` | **every** hover | copy what the float shows: its lines into the unnamed register and the clipboard, or the picture on screen (the zoomed crop, the PDF page) as a file whose path goes there |
+| `copy_keys.copy` | `Y` | **every** hover | copy what the float shows: its lines into the unnamed register and the clipboard (for a commit missing here, its web address alone), or the picture on screen (the zoomed crop, the PDF page) as a file whose path goes there |
 | `ocr_keys.ocr` | `gO` | **every** hover | read the text out of the picture on screen with images.nvim's OCR (tesseract) into a scratch split; a hover with no picture says so |
 | `zen_keys.toggle` | `F` | hovers with a target | the float on (almost) the whole editor, and back; pins by default |
 | `transport_keys.toggle` | `<CR>` | hovers that can play — a video | first press decodes a run and plays it; every press after starts and stops it |

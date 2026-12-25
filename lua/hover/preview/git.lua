@@ -386,6 +386,7 @@ local function content_of(commit, record, max)
     content.lines = { ("no such object in %s"):format(where) }
     if record.url then
       content.lines[2] = record.url
+      content.copy_lines = { record.url }
     end
     if record.unsafe then
       content.lines[#content.lines + 1] = ("not fetched from here: the repository sets %s"):format(

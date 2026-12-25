@@ -13,6 +13,8 @@ underneath.
 - **A text hover** (a file, markdown, a directory, a fetched page): the
   float's lines go into the unnamed register, linewise, and onto the clipboard.
   The message says how many lines.
+- **A [commit that is missing here](COMMITS.md)**: its web address alone,
+  where the remote has one.
 - **A drawn hover** (a picture, a page screenshot, a PDF page, any of them
   zoomed): the very picture on screen is copied to
   `stdpath("cache")/hover.nvim/copies`, and **only its path** goes into the
@@ -34,7 +36,7 @@ Entering it is a separate piece of work, for the reasons under
 ## What is on screen, not what the target is
 
 **Text is read from the float's own buffer**, not from the content it was
-built from. A preview scrolled with `<C-Down>` gives the lines it scrolled to;
+built from (the missing commit above excepted). A preview scrolled with `<C-Down>` gives the lines it scrolled to;
 `:Hover zen` gives the screenful. The title is in the border, not in the
 buffer, so it never comes along. Two things are taken off the end: the blank
 lines a preview pads with, and the marker a truncated preview ends on (`…`,
