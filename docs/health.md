@@ -57,6 +57,12 @@ Two more come from the keys rather than from the switches:
   taken once, so the overlap means it will resize and never zoom. Reported rather than
   left to be discovered as a key that does the wrong thing.
 
+Further warnings name a `lib.nvim` that is too old, `links.auth` rules that are unusable or
+whose environment variable is unset, `links.pins` entries that are unusable or point at a
+missing file, `links.cache.persist` without any `patterns` (or a failed write), capture
+families taught to `paths.scope` as code, and a `copy_keys` entry that collides with another
+borrowed key.
+
 ## Reading the contributors section
 
 Each check asks for the **entry point that is actually called** rather than for the

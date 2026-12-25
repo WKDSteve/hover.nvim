@@ -27,7 +27,9 @@
 > Part of the [wkd](https://wkdsteve.github.io/wkd/) family — see this plugin's [page](https://wkdsteve.github.io/wkd/p/hover/) on the site.
 
 Rest the cursor on something that points at a file — a markdown link, or a path
-written as plain text — and a small float shows what it points at.
+written as plain text — and a small float shows what it points at. By default only
+pictures, PDF pages and commit ids open by themselves; every other target answers
+to `:Hover show` (see [what opens by itself](docs/configuration.md#what-opens-by-itself)).
 
 ---
 

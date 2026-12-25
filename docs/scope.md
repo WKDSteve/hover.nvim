@@ -41,8 +41,8 @@ cursor is already on. `:Hover show` answers for every type regardless, and
 
 hover.nvim itself draws one float and knows almost nothing. Nearly everything
 interesting in it is somebody else's job, done by a sibling plugin that may or
-may not be installed — every one optional, reached through a `pcall` or
-through the registry, and none of them named in its source. Who reaches whom,
+may not be installed — every one optional, reached through a `pcall` by name or
+through the registry. Who reaches whom,
 and what degrades when a plugin is absent, is in
 [integrations.md](integrations.md); why each preview class behaves the way it
 does is one page per decision under [FEATURES/](FEATURES/README.md).

@@ -93,10 +93,9 @@ Two measurements shaped that gate, both against a real Neovim:
   1001 — so `float.contains` computes the rectangle itself and uses only the
   screen coordinates.
 - **The border ring counts as inside, on purpose.** The float is anchored one
-  row below the cursor, so its top border sits on the cursor's own row — and
-  under `trigger = { "mouse" }`, where the pointer *is* the cursor, that is
-  exactly where the pointer already is. Excluding the ring would mean the wheel
-  never fired in the workflow that puts a pointer over a float to begin with.
+  row below the cursor, so its top border sits on the cursor's own row, which is
+  where the pointer often already is after a click. Excluding the ring would
+  mean the wheel did not fire there.
 
 Alt rather than Ctrl, because `<C-ScrollWheel>` is the terminal emulator's own
 zoom nearly everywhere. The wheel also needs `'mouse'` to include the mode:

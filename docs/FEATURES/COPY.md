@@ -21,15 +21,15 @@ underneath.
 ## Why it exists
 
 The float is `focusable = false` (see [ZEN.md](ZEN.md) for what follows from
-that). No motion, no Visual mode and no mouse selection reaches it, so nothing
-in a hover could be taken out of it. The only gesture there was, `gf`, opens
-the target, which is a different question.
+that). No motion, no Visual mode and no mouse selection reaches it on its own, so
+nothing in a hover could be taken out of it. The only gesture there was, `gf`,
+opens the target, which is a different question.
 
 It was asked for as "select part of the hover with the mouse and copy it".
 Two answers were on the table: this route, or making the float enterable on
 request. The route came first because it needs no change to how a float lives.
-Entering it is a separate piece of work, for the reasons under
-[Why not just enter the float](#why-not-just-enter-the-float).
+Entering it came later as `:Hover focus`, see
+[Entering the float](#entering-the-float).
 
 ## What is on screen, not what the target is
 
@@ -107,21 +107,14 @@ A key listed twice is taken once, by whichever list is bound first.
 in both directions: one that is also a dismiss key never copies, and one that
 `zen_keys` also wanted now copies instead of going full screen.
 
-## Why not just enter the float
+## Entering the float
 
-Making the float focusable on request, a focus route that does not exist yet, would give Visual mode
-and the mouse for free, and it is the second stage of the same request. It is
-not a switch, for three reasons in how a float lives today:
-
-- **The borrowed keys are global.** Inside the float, `j`, `+`, `F`, `q` would
-  still be hover actions.
-- **The dismissal is a global autocmd** on `CursorMoved` and `BufLeave`.
-  Entering the float is a `BufLeave`, so it would close the float it entered.
-- **Every re-render reopens the window.** A resize or a scroll would take the
-  float away from under the cursor that is in it.
-
-Each one needs its own change and its own tests, so it is a separate piece of
-work.
+`:Hover focus` enters a *text* hover, so that Visual mode, the mouse and `y`
+work in it. It was the second stage of the same request and needed its own
+handling: the borrowed keys step aside while the cursor is in the float, the
+hover is pinned for the visit, and `q` / `<Esc>` there lead back. A picture
+hover cannot be entered; `:Hover copy` gives its path. See
+[commands.md](../commands.md#asking-for-a-hover).
 
 ## What no CI covers
 

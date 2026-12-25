@@ -85,9 +85,9 @@ including `on_request` for an answer that costs a process start.
 
 | Plugin | Door | Contributes | Without it |
 | --- | --- | --- | --- |
-| [markdown.nvim](https://github.com/WKDSteve/markdown.nvim) | registry | link / `<figure>` scanning; `#heading` section previews | only bare paths start a hover; `file.md#frag` shows the file's head, not that section |
+| [markdown.nvim](https://github.com/WKDSteve/markdown.nvim) | registry | link / `<figure>` scanning; `#heading` section previews | hover still reads bare paths and the plain `[text](target)` / `[text][ref]` links of a markdown buffer, but no `<img src>` / `<figure>`, and `file.md#frag` shows the file's head, not that section |
 | [gopath.nvim](https://github.com/WKDSteve/gopath.nvim) | named | resolving truncated paths and `:line:col` suffixes | ordinary relative and absolute paths still resolve; truncated ones do not |
-| [open.nvim](https://github.com/WKDSteve/open.nvim) | named | routing `gf` from the float to the right destination -- a browser for a URL, the configured file manager for a path | `vim.ui.open` opens it instead, letting the OS decide |
+| [open.nvim](https://github.com/WKDSteve/open.nvim) | named | routing `gf` from the float to the right destination -- a browser for a URL, the system-default handler for a path (what a double-click does, not the file manager) | the system's own opener takes it, letting the OS decide |
 | [images.nvim](https://github.com/WKDSteve/images.nvim) | named | drawing the picture into the float (OSC 1337) | an image target shows format, dimensions and size as text |
 | [pdfport.nvim](https://github.com/WKDSteve/pdfport.nvim) | named | rasterizing a PDF page to PNG, and a *window* of one at a higher DPI for the zoom; converting an office document to a PDF (opt-in) | a PDF shows its size and why it could not be rendered; a `.docx` shows what it is and how big; `:Hover zoom` says a page cannot be magnified |
 | [media.nvim](https://github.com/WKDSteve/media.nvim) | named | lifting a still (or a played run, or sound for it) out of a video with ffmpeg/mpv, and describing the file with ffprobe | a `.mp4` shows what it is and how big, and says which half is missing |
@@ -347,11 +347,10 @@ Seven things worth knowing when this misbehaves, all in
   LibreOffice start — the same order of cost as a PDF page, which nobody had to
   ask for either. What is still off by default is the *automatic* hover
   (`auto_hover.video`), for the reason every type is off by default.
-- **Sound polls, it does not push.** `preview/playback.lua`'s timer asks mpv's
-  IPC socket `time-pos` once per tick and paints whichever frame belongs to
-  the answer, rather than counting frames on its own and hoping mpv agrees —
-  the picture cannot drift from the sound if it is never running its own
-  independent clock in the first place. `media.audio()` failing (no mpv, no
+- **Sound polls, it does not push.** `preview/playback.lua` times the frames on
+  a local clock and asks mpv's IPC socket for `time-pos` four times a second to
+  correct it, so the picture follows the sound and a slow answer never holds up
+  a paint. `media.audio()` failing (no mpv, no
   track, `video_sound = false`) is not a branch this file has to handle: it
   just means `playback.load`'s `path` is `nil`, and everything downstream
   already knows how to run without one.
@@ -444,7 +443,7 @@ lines and restores the view) is not covered by the sheet.
 | a red ✗ on text that was never a path | `bare_path.is_unambiguous_path` — **hover.nvim**, not gopath |
 | a truncated path (`...nvim/init.lua`) does not resolve | gopath.nvim missing, or declining |
 | `file.md#heading` shows the file's head instead of the section | markdown.nvim missing |
-| a link does not hover, but the bare path in it does | markdown.nvim's source is not registered — usually `setup()` never ran |
+| an `<img src>` or a `<figure>` does not hover | markdown.nvim's source is not registered — usually `setup()` never ran. Plain markdown links of a markdown buffer hover without it |
 | an image shows as text | no provider installed, or one that is not images.nvim on a terminal without Kitty graphics |
 | the picture lands beside its own frame | placement — see the two invariants in [architecture.md](architecture.md#two-things-that-must-not-be-changed-casually) |
 | a PDF shows its size but no page | pdfport.nvim missing, or `pdftoppm` not on `PATH` |

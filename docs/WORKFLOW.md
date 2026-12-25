@@ -160,10 +160,10 @@ it is asked only on `:Hover show`. See
 The whole ecosystem is optional and every plugin buys exactly one row of what the float
 can show. Two are worth knowing in this order:
 
-1. **markdown.nvim** — without it *only bare paths* start a hover. With it, link syntax
-   and `file.md#heading` opening on that section. If link previews seem not to work at
-   all, this is why, and `:checkhealth hover` says "a link source is registered" or does
-   not.
+1. **markdown.nvim** — without it hover reads bare paths and the plain `[text](target)` /
+   `[text][ref]` links of a markdown buffer. With it also `<img src>` / `<figure>`, and
+   `file.md#heading` opening on that section. `:checkhealth hover` says whether "a link
+   source is registered".
 2. **images.nvim** — without it a picture is described rather than drawn, and so is a
    rasterized PDF page.
 

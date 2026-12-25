@@ -44,12 +44,13 @@ with text at all. And nothing is counted in advance: knowing how many would
 answer means calling every contribution on every hover, which is exactly the
 cost `on_request` exists to avoid.
 
-Sources are ordered and previews are not, and that asymmetry is not an
-oversight: several sources can match one cursor position (a markdown link and a
-bare path both exist on `[a](./b.png)`), so "first match wins" needs an order,
-and registration order is the only one a library can reliably offer. A preview
-answers for exactly one type, so a second registration for that type is a
-replacement rather than a competitor.
+Sources are ordered because several can match one cursor position (a markdown
+link and a bare path both exist on `[a](./b.png)`), so "first match wins" needs
+an order, and registration order is the only one a library can reliably offer.
+Previews of one type form a chain: they are asked in registration order (or by
+`priority`) and the first that answers wins, so a second registration under
+another name does not replace the first (see
+[api.md](../api.md#several-previews-for-one-type)).
 
 ## When an answer is expensive
 

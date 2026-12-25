@@ -60,8 +60,8 @@ the second group with a *second answer available*:
 | `video` | a frame | media.nvim → ffmpeg |
 
 From there both are image hovers: the same canvas geometry, the same draw, the
-same keys. `preview/video.lua` is ninety lines because the interesting work
-happens on the other side of the seam.
+same keys. `preview/video.lua` stays small for what it does because the
+interesting work happens on the other side of the seam.
 
 **Why media.nvim rather than an ffmpeg call here.** `images.nvim` says of PDFs
 that it *"draws pictures; it does not read PDFs, and it does not want to"* — the
@@ -342,11 +342,10 @@ the file has an audio track and [mpv](https://mpv.io) is on PATH,
 is required: no track, or no mpv, and the run plays exactly as it did before
 sound existed, muted, never an error.
 
-**Why this does not drift the way picture-plus-sound usually does.** The
-picture does not run on its own clock and hope the sound stays close — the
-timer asks mpv *where it is* once per tick and paints whatever frame belongs
-to that answer, so a late tick just jumps to wherever the sound has gotten
-to rather than falling further behind it. See
+**Why this does not drift the way picture-plus-sound usually does.** The local
+clock is corrected against mpv four times a second, so the picture never gets
+far from the sound, and a late tick jumps to where the clock is rather than
+falling further behind. See
 [`media.core.audio`](https://github.com/WKDSteve/media.nvim)'s module
 header for the design and why it had to be a real player rather than a
 decoder.
