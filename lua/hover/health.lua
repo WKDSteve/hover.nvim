@@ -142,6 +142,13 @@ local function check_lib()
     return true
   end
 
+  if not require("lib.nvim.uri").as_file then
+    health.warn("lib.nvim: too old to ask about a file: address", {
+      "Update lib.nvim: without it a file: address of a program or of another computer is not opened.",
+    })
+    return true
+  end
+
   health.ok("lib.nvim: available")
   return true
 end

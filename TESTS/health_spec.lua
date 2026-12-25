@@ -166,6 +166,10 @@ describe("hover.health, the hard dependency", function()
       -- Unstubbed: this environment's own lib.nvim sibling checkout is the
       -- fixture, the same one the rest of this suite already depends on to
       -- run at all.
+      if type(require("lib.nvim.uri").as_file) ~= "function" then
+        print("n/a  this lib.nvim is too old to ask about a file: address")
+        return
+      end
       local calls, restore = fake_health()
 
       local ok = pcall(health.check)
