@@ -15,7 +15,7 @@ open. Global-and-temporary is the only shape that works.
 
 ## Keymaps
 
-### Owned — bound at `setup()`, kept
+### Owned — bound at `enable()`, kept
 
 | Config key | Default | Does |
 | --- | --- | --- |
@@ -30,9 +30,9 @@ with no key bound.
 Any entry takes a single key, a list, or `false` to bind nothing:
 
 ```lua
-require("hover").setup({ keymaps = { show = "<leader>k" } })
-require("hover").setup({ keymaps = { show = { "<leader>k", "K" } } })
-require("hover").setup({ keymaps = { show = false } })
+require("hover").enable({ keymaps = { show = "<leader>k" } })
+require("hover").enable({ keymaps = { show = { "<leader>k", "K" } } })
+require("hover").enable({ keymaps = { show = false } })
 ```
 
 ### Borrowed — bound only while a float is on screen
@@ -270,8 +270,8 @@ range.
 
 ## Autocmds
 
-Six augroups. The first two are the trigger and are cleared and rebuilt on
-every `enable()` — which is what makes `enable()` idempotent. The other four
+Eight augroups. The first two are the trigger and are cleared and rebuilt on
+every `enable()` — which is what makes `enable()` idempotent. The other six
 belong to a float that is on screen, or to the session, and are created the
 first time they are needed.
 
