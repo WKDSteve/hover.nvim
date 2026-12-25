@@ -3114,6 +3114,8 @@ function M.set_mode(mode, opts)
   if mode == "off" then
     M.hide()
   else
+    -- `enable()` under `mode = "off"` stops before it binds the configured keys.
+    keys.setup()
     require("hover.bindings.autocmds").enable()
   end
 
