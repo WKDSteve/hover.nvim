@@ -151,6 +151,10 @@ describe("hover.health, the hard dependency", function()
       any_contains(calls.warn, "lib.nvim.debounce"),
       "the missing module was not named"
     )
+    local other, restore_other = fake_health()
+    pcall(without_module, "lib.nvim.fs.foreign_host", health.check)
+    restore_other()
+    assert.is_true(any_contains(other.warn, "lib.nvim.fs.foreign_host"))
     -- And configuration/contributors/external-tools still ran afterwards --
     -- a partial lib.nvim degrades one line, it does not stop the report.
     assert.is_true(#calls.start >= 4, "the report stopped after the partial-lib.nvim warning")

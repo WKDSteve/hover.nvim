@@ -117,6 +117,7 @@ local function check_lib()
     "lib.nvim.bindings.autocmd",
     "lib.nvim.bindings.usercmd.composer",
     "lib.nvim.debounce",
+    "lib.nvim.fs.foreign_host",
     "lib.nvim.fs.open.ask_program",
     "lib.nvim.fs.open.is_program",
     "lib.nvim.image_preview",

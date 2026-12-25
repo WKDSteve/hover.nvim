@@ -48,7 +48,9 @@ end
 --- editor's cwd, which is where a naive `fnamemodify(":p")` would put it.
 ---@param target string
 ---@param source_path string|nil
----@return string
+---@return string path
+---@return string|nil joined A relative one as it was put together, before `..` is resolved
+---@return string|nil base
 local function resolve_path(target, source_path)
   -- expand_path, not vim.fn.expand (SEC-34): `target` is a markdown link
   -- target parsed out of the document, not a Vim cmdline special.
@@ -59,7 +61,49 @@ local function resolve_path(target, source_path)
   local base = source_path and source_path ~= "" and vim.fs.dirname(source_path) or vim.fn.getcwd()
   -- Not `base .. "/" ..` when base ends in a separator (`/`, `C:/`): a leading
   -- `//` is what a network path looks like.
-  return vim.fs.normalize((base:gsub("[\\/]+$", "")) .. "/" .. expanded)
+  local joined = (base:gsub("[\\/]+$", "")) .. "/" .. expanded
+  return vim.fs.normalize(joined), joined, base
+end
+
+local MODULE = "lib.nvim.fs.foreign_host"
+
+---@type fun(path: string): string|nil
+local lib_host
+
+---@internal
+--- What a lib.nvim without the module leaves: a path that is plainly on this
+--- computer is, any other one is not looked at.
+---@param path string
+---@return string|nil
+local function careful(path)
+  local scheme = path:match("^(%a[%w+.-]*):")
+  if scheme then
+    return scheme:lower() == "file" and "" or nil
+  end
+  local rooted = path:find("^[/\\]") and path ~= "/"
+  return rooted and not path:find("^/[^/\\?]") and "" or nil
+end
+
+---@internal
+--- The other computer `path` is on; "" when it is not clear which one.
+---@param path string
+---@return string|nil
+local function host_of(path)
+  if not lib_host then
+    local ok, found = pcall(require, MODULE)
+    lib_host = ok and type(found) == "function" and found or nil
+    if not lib_host then
+      lib_host = careful
+      vim.schedule(function()
+        require("hover.notify").warn(
+          ("lib.nvim is too old, it has no %s: until it is updated, a hover looks at no path that may be on another computer"):format(
+            MODULE
+          )
+        )
+      end)
+    end
+  end
+  return lib_host(path)
 end
 
 --- Whether `path` is a network (UNC) path: `\\server\share`, `//server/share`,
@@ -68,22 +112,69 @@ end
 --- credentials are offered -- so a path *taken from a document* is not followed
 --- there. A path the reader configured themselves (a pin) goes through `M.file`
 --- and is not affected.
+---
+--- The rule is `lib.nvim.fs.foreign_host`: the text alone decides. The long forms of a *local* path (`\\?\C:\...`,
+--- `\\?\Volume{GUID}\...`) are none, a device that can reach a server
+--- (`\\.\GLOBALROOT\...`, a `..` behind the drive) and a pipe
+--- (`\\.\pipe\name`, which blocks a reader until the other end writes) are.
 ---@param path string
 ---@return boolean
 function M.is_network_path(path)
-  if type(path) ~= "string" or not path:match("^[\\/][\\/]") then
+  if type(path) ~= "string" then
     return false
   end
-  -- The long forms of a *local* path -- `\\?\C:\...`, `\\.\C:\...`,
-  -- `\\?\Volume{GUID}\...` -- name a drive or a volume. Everything else behind
-  -- `\\` is not a file of this machine:
-  -- a server (`\\srv\share`, `\\?\UNC\...`), a device that reaches one
-  -- (`\\.\GLOBALROOT\Device\Mup\...`), or a pipe (`\\.\pipe\name`, which blocks a
-  -- reader until the other end writes).
-  if path:match("^[\\/][\\/][?.][\\/]%a:") or path:match("^[\\/][\\/][?.][\\/][Vv]olume{") then
+  -- Only Windows takes any other text (`/??/UNC/...`, `file:`) to another
+  -- computer; elsewhere it is an ordinary path.
+  if vim.fn.has("win32") == 0 and not path:match("^[\\/][\\/]") then
     return false
   end
-  return true
+  -- `//` alone starts a comment: no computer, and nothing to look at either
+  return path:match("^[\\/][\\/]+$") ~= nil or host_of(path) ~= nil
+end
+
+--- Whether `path`, as written in the document `source_path`, is on a computer
+--- the reader does not work on already: neither that of the document nor that of
+--- the working directory. A project on a share or under `//wsl.localhost` names
+--- its own files.
+---@param path string
+---@param source_path string|nil
+---@return boolean
+function M.is_foreign(path, source_path)
+  if not M.is_network_path(path) then
+    return false
+  end
+  local host = host_of(path)
+  -- one without a clear name is nobody's own
+  if not host or host == "" then
+    return true
+  end
+  return host ~= host_of(source_path or "") and host ~= host_of(vim.fn.getcwd())
+end
+
+--- Filetypes in which `//host/x` is an address without its scheme.
+local WEB_FILETYPES = {
+  html = true,
+  css = true,
+  scss = true,
+  javascript = true,
+  typescript = true,
+  vue = true,
+  svelte = true,
+}
+
+--- Whether `path`, made of the folder `base` and a text from a document, is on
+--- another computer than `base`: `../../..` can lead there, and so can a
+--- separator at both ends of the seam. Only on Windows, where the system
+--- resolves it that way.
+---@param path string
+---@param base string
+---@return boolean
+function M.leaves_computer(path, base)
+  if vim.fn.has("win32") == 0 then
+    return false
+  end
+  local host = host_of(path)
+  return host ~= nil and (host == "" or host ~= host_of(base))
 end
 
 ---@internal
@@ -110,8 +201,9 @@ end
 --- Classify a link target.
 ---@param target string Raw target as `link_scan` reported it.
 ---@param source_path string|nil Absolute path of the document the link lives in.
+---@param filetype string|nil That document's filetype: on Windows it decides what `//host/x` is.
 ---@return Hover.Target
-function M.classify(target, source_path)
+function M.classify(target, source_path, filetype)
   local raw = vim.trim(target or "")
 
   if raw == "" then
@@ -128,7 +220,9 @@ function M.classify(target, source_path)
   if raw:match("^%a[%w+.-]*:") and not raw:match("^%a:[\\/]") then
     return { type = "url", raw = raw, url = normalize_url(raw) }
   end
-  if raw:match("^//") then
+  -- `//host/x`: on Windows the path of a file on another computer, unless the
+  -- document is one where it is an address. Elsewhere always an address.
+  if raw:match("^//") and (vim.fn.has("win32") == 0 or WEB_FILETYPES[filetype or ""]) then
     return { type = "url", raw = raw, url = "https:" .. raw }
   end
   -- `www.example.com` with the scheme left off: a host, written as a host,
@@ -148,17 +242,21 @@ function M.classify(target, source_path)
   -- A network path *written in the document* is not followed. A relative link
   -- in a document that itself lives on a share resolves onto that share, and
   -- the connection is already there: that is the reader's own place.
-  if M.is_network_path(expand_path(path_part)) then
+  local path, joined, base = resolve_path(path_part, source_path)
+  if
+    M.is_foreign(expand_path(path_part), source_path)
+    or (joined and base and M.leaves_computer(joined, base))
+  then
     return {
       type = "missing",
       raw = raw,
-      path = vim.fs.normalize(expand_path(path_part)),
+      path = path,
       anchor = anchor,
       reason = "network, device and pipe paths are not previewed",
       refused = true,
     }
   end
-  return M.file(resolve_path(path_part, source_path), raw, anchor)
+  return M.file(path, raw, anchor)
 end
 
 --- What a file with this extension is, as a target type: `image`, `pdf`,

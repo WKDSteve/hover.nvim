@@ -42,8 +42,10 @@ address it runs later, on the main loop.
   no second request.
 - Other options: `max_lines`, `max_width` (default: the hover's own), `timeout_ms`, `line`/`line_end`
   (a text file starts there), `source_path` (the document the target is written in; a relative path
-  is resolved against it, and a network path written in the target is refused while one the
-  document itself lives on is not) and `bufnr` (that document's buffer, which a registered
+  is resolved against it, and a network path written in the target is refused unless it is on the
+  computer of that document or of the working directory. On Windows `//host/x` is such a path; it is
+  an `https:` address in the filetypes html, css, scss, javascript, typescript, vue and svelte, and
+  everywhere on the other systems) and `bufnr` (that document's buffer, which a registered
   `#anchor` preview needs; found by `source_path` when that buffer is loaded).
 
 `dismiss` rather than `hide` is what a key should call: under `CursorHold` the event fires

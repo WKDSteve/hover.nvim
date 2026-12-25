@@ -434,6 +434,129 @@ describe("hover.preview_target", function()
       assert.is_false(classify.is_network_path("C:/x"))
     end)
 
+    ---@param windows boolean what `has("win32")` says
+    ---@param fn fun()
+    local function on_system(windows, fn)
+      local has = vim.fn.has
+      vim.fn.has = function(feature)
+        if feature == "win32" then
+          return windows and 1 or 0
+        end
+        return has(feature)
+      end
+      local ok, err = pcall(fn)
+      vim.fn.has = has
+      assert(ok, err)
+    end
+
+    it("leaves an ordinary path of another system alone", function()
+      without_fs(function(stats)
+        on_system(false, function()
+          local classify = require("hover.classify")
+          assert.is_false(classify.is_network_path("/??/UNC/server/x"))
+          assert.equals("markdown", classify.classify("/??/UNC/server/x.md").type)
+          -- a document in the root folder may have two separators in its name
+          assert.is_false(classify.leaves_computer("///x.md", "//"))
+          local up = classify.classify("../../../other/share/b.md", "//srv/share/docs/a.md")
+          assert.equals("markdown", up.type)
+          assert.equals(2, #stats)
+          -- as before: such a text is not followed
+          assert.is_true(classify.is_network_path("//server/share"))
+        end)
+      end)
+    end)
+
+    -- every spelling is tested in lib.nvim (TESTS/fs_foreign_host_spec.lua)
+    it("asks lib.nvim which path is on another computer", function()
+      on_system(true, function()
+        local classify = require("hover.classify")
+        for path, network in pairs({
+          ["/??/UNC/server/share/x"] = true,
+          ["//?/C:/../UNC/server/share/x"] = true,
+          ["//?/Volume{1-2}/../UNC/server/x"] = true,
+          ["//localhost/c$/x"] = true,
+          ["//wsl.localhost/Distro/x"] = true,
+          ["//"] = true,
+          ["C:/a//b"] = false,
+          [""] = false,
+        }) do
+          assert.equals(network, classify.is_network_path(path), path)
+        end
+      end)
+    end)
+
+    it("does not follow a relative path that leads to another computer", function()
+      without_fs(function(stats)
+        on_system(true, function()
+          local classify = require("hover.classify")
+          for _, link in ipairs({ "../../../other/share/b.md", "../../other/share/b.md" }) do
+            local target = classify.classify(link, "//srv/share/docs/a.md")
+            assert.is_true(target.refused, link)
+          end
+          assert.same({}, stats)
+          assert.equals("markdown", classify.classify("../b.md", "//srv/share/docs/a.md").type)
+
+          local buf = vim.api.nvim_create_buf(true, false)
+          vim.api.nvim_set_current_buf(buf)
+          local real, stated = vim.api.nvim_buf_get_name, {}
+          vim.api.nvim_buf_get_name = function(b)
+            return b == buf and "//srv/share/docs/a.md" or real(b)
+          end
+          local ok, err = pcall(function()
+            for _, text in ipairs({
+              "../../../other/share/b.md",
+              "../b.md",
+              "//srv/share/c.md",
+              "//other/share/c.md",
+            }) do
+              vim.api.nvim_buf_set_lines(buf, 0, -1, false, { text })
+              stats[1] = nil
+              require("hover.bare_path").under_cursor(buf, { force = false })
+              stated[text] = stats[1]
+            end
+          end)
+          vim.api.nvim_buf_get_name = real
+          vim.api.nvim_buf_delete(buf, { force = true })
+          assert(ok, err)
+          assert.is_nil((stated["../../../other/share/b.md"] or ""):match("^//srv"))
+          assert.equals("//srv/share/docs/../b.md", stated["../b.md"])
+          assert.equals("//srv/share/c.md", stated["//srv/share/c.md"], "the document's computer")
+          assert.is_nil(stated["//other/share/c.md"])
+        end)
+      end)
+    end)
+
+    it("with a lib.nvim without the rule says so once, and looks at nothing uncertain", function()
+      local module = "lib.nvim.fs.foreign_host"
+      local loaded, classify = package.loaded[module], package.loaded["hover.classify"]
+      local notify, said = vim.notify, {}
+      package.loaded[module], package.loaded["hover.classify"] = nil, nil
+      package.preload[module] = function()
+        error("module not found", 0)
+      end
+      vim.notify = function(message)
+        said[#said + 1] = message
+      end
+      local ok, err = pcall(on_system, true, function()
+        local old = require("hover.classify")
+        for _, path in ipairs({ "//server/x", [[\\server\x]], [[/\server/x]], "/??/UNC/server/x" }) do
+          assert.is_true(old.is_network_path(path), path)
+        end
+        for _, path in ipairs({ "/", "/home/x", [[C:\x]], "a//b", "" }) do
+          assert.is_false(old.is_network_path(path), path)
+        end
+        vim.wait(20, function()
+          return false
+        end)
+      end)
+      vim.notify = notify
+      package.preload[module] = nil
+      package.loaded[module], package.loaded["hover.classify"] = loaded, classify
+      assert(ok, err)
+      assert.equals(1, #said)
+      assert.is_truthy(said[1]:find("lib.nvim is too old", 1, true))
+    end)
+
     it("follows a relative link in a document that lives on a share", function()
       without_fs(function(stats)
         local target = require("hover.classify").classify("b.md", "//srv/share/a.md")

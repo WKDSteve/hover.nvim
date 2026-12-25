@@ -548,7 +548,14 @@ function M.preview_target(target, cb, opts)
   -- callback that raises is its owner's error, not a reason to call it twice.
   local content, async
   local ok, err = pcall(function()
-    local classified = classify.classify(target, opts.source_path)
+    local doc = opts.bufnr
+    if not doc and opts.source_path and vim.startswith(target, "//") then
+      doc = M._buffer_of(opts.source_path)
+    end
+    local filetype = doc and vim.bo[doc].filetype
+      or opts.source_path and vim.filetype.match({ filename = opts.source_path })
+      or nil
+    local classified = classify.classify(target, opts.source_path, filetype)
     local popts = config.preview_opts()
     popts.max_lines = opts.max_lines or popts.max_lines
     popts.max_width = opts.max_width or popts.max_width
@@ -1193,14 +1200,15 @@ end
 ---@param raw string
 ---@param source string|nil
 ---@param found Hover.Source
+---@param bufnr integer
 ---@return Hover.Target
-local function classify_target(raw, source, found)
+local function classify_target(raw, source, found, bufnr)
   if found.kind == "git" then
     -- Not a path-like string, which is what `classify` decides about: the
     -- source already decided.
     return { type = "git", raw = raw, commit = found.commit }
   end
-  local target = classify.classify(raw, source)
+  local target = classify.classify(raw, source, vim.bo[bufnr].filetype)
   if target.type == "url" then
     return require("hover.pins").apply(target)
   end
@@ -1268,7 +1276,7 @@ function M.show(opts)
   end
 
   local source = api.nvim_buf_get_name(bufnr)
-  local target = classify_target(found.target, source ~= "" and source or nil, found)
+  local target = classify_target(found.target, source ~= "" and source or nil, found, bufnr)
 
   -- Said only for an explicit request: the trigger passes over a document full
   -- of dead links, and a message per link would be a flood. The float still
@@ -1705,7 +1713,8 @@ function M.why()
         local n = api.nvim_buf_get_name(bufnr)
         return n ~= "" and n or nil
       end)(),
-      found
+      found,
+      bufnr
     )
     say("target: %s (%s, via %s)", found.target, target.type, found.kind or "source")
     if target.pinned then
@@ -2098,10 +2107,20 @@ function M.open()
   if target.type == "url" or target.type == "git" or target.pinned then
     return hand_over(target, what)
   end
-  -- nil: the question is on screen, and the float goes when the answer is yes
-  return require("lib.nvim.fs.open.ask_program")(what, function()
-    return hand_over(target, what)
-  end, require("hover.notify").warn) ~= false
+  -- The document's computer is the reader's own; the current window may be the
+  -- float. nil: the question is on screen, and the float goes when the answer
+  -- is yes
+  local doc = _open.bufnr and api.nvim_buf_is_valid(_open.bufnr) and _open.bufnr or 0
+  return require("lib.nvim.fs.open.ask_program")(
+    what,
+    function()
+      return hand_over(target, what)
+    end,
+    require("hover.notify").warn,
+    {
+      own = { api.nvim_buf_get_name(doc), vim.fn.getcwd() },
+    }
+  ) ~= false
 end
 
 --- Copy what the float shows: its lines into the unnamed register and onto

@@ -35,7 +35,7 @@ narrow, because this rule has been wrong twice in two different directions:
 | Evidence | Example | But not |
 | --- | --- | --- |
 | a truncation | `...nvim/init.lua` | |
-| a drive prefix | `C:\Users\x` | a network path (`\\server\share`) is never followed or reported |
+| a drive prefix | `C:\Users\x` | a network path (`\\server\share`, by the rule of `lib.nvim.fs.foreign_host`) is never followed or reported, unless it is on the computer of the file or of the working directory |
 | an extension on the **last** component | `docs/gone.md`, `./src/app.ts` | `github.com/user/repo` |
 
 None of this touches a target that **exists** — `docs/` and `and/or` both hover

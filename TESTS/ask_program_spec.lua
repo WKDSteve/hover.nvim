@@ -100,6 +100,28 @@ describe("hover.open on a file the system would run", function()
     assert.equals(1, #opened)
   end)
 
+  it("names the computers the reader works on: the document's, not the float's", function()
+    local module = "lib.nvim.fs.open.ask_program"
+    local real_ask, own = package.loaded[module], nil
+    package.loaded[module] = function(_, _, _, opts)
+      own = opts and opts.own
+      return true
+    end
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "./notes.txt" })
+    vim.api.nvim_win_set_cursor(0, { 1, 3 })
+    assert.is_true(hover.show({ force = true }))
+    local current = vim.api.nvim_buf_get_name
+    -- as from inside the float: the current buffer has no name
+    vim.api.nvim_buf_get_name = function(b)
+      return b == 0 and "" or current(b)
+    end
+    local ok, err = pcall(hover.open)
+    vim.api.nvim_buf_get_name = current
+    package.loaded[module] = real_ask
+    assert(ok, err)
+    assert.same({ current(buf), vim.fn.getcwd() }, own)
+  end)
+
   it("opens an ordinary file at once", function()
     assert.is_true(open_link("./notes.txt"))
     assert.equals(0, #asked)

@@ -79,6 +79,108 @@ describe("hover.classify, deciding by shape before any filesystem call", functio
     assert.equals("https://example.com/a", t.url)
   end)
 
+  describe("//host/path on Windows", function()
+    local has, getcwd, stat = vim.fn.has, vim.fn.getcwd, vim.uv.fs_stat
+    local stats
+    before_each(function()
+      stats = {}
+      vim.fn.has = function(feature)
+        return feature == "win32" and 1 or has(feature)
+      end
+      vim.uv.fs_stat = function(path)
+        stats[#stats + 1] = path
+        return { type = "file", size = 1 }
+      end
+    end)
+    after_each(function()
+      vim.fn.has, vim.fn.getcwd, vim.uv.fs_stat = has, getcwd, stat
+    end)
+
+    it("is an address where a page or its parts are written", function()
+      local web = { "html", "css", "scss", "javascript", "typescript", "vue", "svelte" }
+      for _, filetype in ipairs(web) do
+        local t = classify.classify("//cdn.example.com/a.js", "C:/web/index.html", filetype)
+        assert.equals("url", t.type, filetype)
+        assert.equals("https://cdn.example.com/a.js", t.url)
+      end
+      assert.same({}, stats)
+    end)
+
+    it("is the path of a file on another computer elsewhere, and not looked at", function()
+      for _, filetype in ipairs({ "markdown", "text", "lua", "python", "" }) do
+        local t = classify.classify("//server/share/a.md", "C:/docs/a.md", filetype)
+        assert.equals("missing", t.type, filetype)
+        assert.is_true(t.refused, filetype)
+        assert.is_nil(t.url)
+      end
+      assert.is_true(classify.classify("//server/share/a.md").refused, "no document")
+      assert.same({}, stats)
+    end)
+
+    it("is a file as any other on the computer the reader works on", function()
+      local t = classify.classify("//server/share/b.md", "//Server/share/docs/a.md", "markdown")
+      assert.equals("markdown", t.type)
+      assert.equals(1, #stats)
+      assert.is_true(
+        classify.classify("//other/share/b.md", "//server/share/a.md", "markdown").refused
+      )
+      vim.fn.getcwd = function()
+        return "//wsl.localhost/Distro/project"
+      end
+      t = classify.classify("//wsl.localhost/Distro/project/b.md", "C:/a.md", "markdown")
+      assert.equals("markdown", t.type)
+      assert.is_true(classify.classify("//./pipe/x", "//./pipe/a.md", "markdown").refused)
+    end)
+
+    it("takes the filetype from the document", function()
+      local hover = require("hover")
+      local buf = vim.api.nvim_create_buf(false, true)
+      local seen = {}
+      local real = classify.classify
+      classify.classify = function(...)
+        local t = real(...)
+        seen[#seen + 1] = t.type
+        return t
+      end
+      local ok, err = pcall(function()
+        for _, filetype in ipairs({ "html", "markdown" }) do
+          vim.bo[buf].filetype = filetype
+          hover.preview_target("//server/share/a.md", function() end, {
+            bufnr = buf,
+            fetch = false,
+          })
+        end
+        for _, name in ipairs({ "C:/web/none.css", "C:/web/none.md" }) do
+          hover.preview_target("//server/share/a.md", function() end, {
+            source_path = name,
+            fetch = false,
+          })
+        end
+        -- the float itself
+        local registry = require("hover.registry")
+        registry.register("spec", {
+          sources = {
+            function()
+              return "//server/share/a.md", { kind = "spec", col = 0, col_end = 3 }
+            end,
+          },
+        })
+        vim.api.nvim_set_current_buf(buf)
+        vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "link" })
+        vim.bo[buf].buftype = ""
+        hover.show({ force = true })
+        hover.hide()
+        hover.why()
+        registry.reset()
+      end)
+      classify.classify = real
+      vim.api.nvim_buf_delete(buf, { force = true })
+      assert(ok, err)
+      assert.same({ "url", "missing", "url", "missing", "missing", "missing" }, seen)
+      assert.same({}, stats)
+    end)
+  end)
+
   it("classifies a bare www.host as https, scheme assumed", function()
     local t = classify.classify("www.example.com/a", nil)
     assert.equals("url", t.type)

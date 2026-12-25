@@ -369,7 +369,7 @@ local function via_cfile(bufnr)
 
   -- A network path is not followed from text under the cursor: the stat below
   -- is a synchronous SMB connection (`classify.is_network_path`).
-  if require("hover.classify").is_network_path(expanded) then
+  if require("hover.classify").is_foreign(expanded, api.nvim_buf_get_name(bufnr)) then
     return nil
   end
 
@@ -390,7 +390,8 @@ local function via_cfile(bufnr)
 
   for _, base in ipairs(bases) do
     if base and base ~= "" then
-      if uv.fs_stat(base .. "/" .. expanded) then
+      local joined = base .. "/" .. expanded
+      if not require("hover.classify").leaves_computer(joined, base) and uv.fs_stat(joined) then
         return path, line, line_end
       end
     end
@@ -483,7 +484,12 @@ function M.under_cursor(bufnr, opts)
   -- A network path is not looked at in any mode: not by `<cfile>`, and not by
   -- gopath either (which an explicit request asks first, and which stats the
   -- path -- a connection to that host, twenty seconds if it is gone).
-  if require("hover.classify").is_network_path(expand_path((split_location(token)))) then
+  if
+    require("hover.classify").is_foreign(
+      expand_path((split_location(token))),
+      api.nvim_buf_get_name(bufnr)
+    )
+  then
     if trace then
       trace.stopped_at = "network"
     end
@@ -545,7 +551,9 @@ function M.under_cursor(bufnr, opts)
     local path_token = (split_location(token))
     -- A network path is neither followed nor reported as broken: nothing was
     -- looked at, so nothing is known (`classify.is_network_path`).
-    if require("hover.classify").is_network_path(expand_path(path_token)) then
+    if
+      require("hover.classify").is_foreign(expand_path(path_token), api.nvim_buf_get_name(bufnr))
+    then
       if trace then
         trace.stopped_at = "network"
       end
