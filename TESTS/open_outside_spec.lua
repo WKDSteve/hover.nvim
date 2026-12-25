@@ -117,6 +117,13 @@ describe("hover.open without open.nvim", function()
     return opened, seen
   end
 
+  ---Nobody can be asked here: no screen. An older lib.nvim does not ask about an address at all.
+  ---@return integer|nil
+  local function refused()
+    local said = table.concat(notes, "\n")
+    return said:find("nobody can be asked", 1, true) or said:find("too old to ask", 1, true)
+  end
+
   it("hands an address over unchanged", function()
     for _, os_name in ipairs({ "windows", "wsl" }) do
       local opened, seen = open_target(os_name, URL)
@@ -186,7 +193,7 @@ describe("hover.open without open.nvim", function()
     }
     assert.is_false((open_target("windows", "file:///C:/dir/a.exe")))
     assert.same({}, given)
-    assert.is_truthy(table.concat(notes, "\n"):find("not opened, the link names", 1, true))
+    assert.is_truthy(refused(), table.concat(notes, "\n"))
     assert.is_true((open_target("windows", URL)))
     assert.same({ URL }, given)
   end)
@@ -230,7 +237,7 @@ describe("hover.open without open.nvim", function()
           assert.is_false(opened, os_name .. ": " .. link)
           assert.same({}, seen)
           assert.same({}, shown)
-          assert.is_truthy(table.concat(notes, "\n"):find("not opened, the link names", 1, true))
+          assert.is_truthy(refused(), table.concat(notes, "\n"))
         end
       end
       local opened, seen = open_target("windows", "file:///C:/dir/a.html")
