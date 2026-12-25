@@ -51,9 +51,9 @@ default rather than extending it, which is what a list should mean. `{}` binds n
 
 ## The fourteen switches
 
-The fourteen switches in this table have a `:Hover` route too (the other rows are
-settings only), and the route is the way to throw one for the
-session — see [commands.md](commands.md). **Implication runs upward only:** `fetch` turns
+Each switch has a `:Hover` route too, and the route is the way to throw one for the
+session. Thirteen of them are in this table, whose other rows are settings only; the
+fourteenth, `inline_images` (`:Hover images`), is in the table above — see [commands.md](commands.md). **Implication runs upward only:** `fetch` turns
 on `web`, which turns on `links`. Switching `links` *off* silences web links without
 clearing their flag, so turning it back on restores what you had.
 

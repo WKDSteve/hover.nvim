@@ -35,12 +35,15 @@ require("hover").enable({ keymaps = { show = { "<leader>k", "K" } } })
 require("hover").enable({ keymaps = { show = false } })
 ```
 
+The key is bound once, by the first `enable()` that finds the hover on: `setup()` alone does not
+bind it, and neither does a later `enable()` in the same session.
+
 ### Borrowed — bound only while a float is on screen
 
 | Config key | Default | Bound for | Does |
 | --- | --- | --- | --- |
 | `dismiss_keys` | `q`, `<Esc>` | **every** hover | dismiss this hover until the cursor reaches another target |
-| `open_keys` | `gf` | hovers with a target | open what the float is showing, then close it |
+| `open_keys` | `gf` | **every** hover; does nothing where nothing opens | open what the float is showing, then close it |
 | `git_keys.fetch` | `gF` | a hover about a commit that is not in the repository | fetch from its remote `origin`, then show the commit |
 | `copy_keys.copy` | `Y` | **every** hover | copy what the float shows: its lines into the unnamed register and the clipboard, or the picture on screen (the zoomed crop, the PDF page) as a file whose path goes there |
 | `ocr_keys.ocr` | `gO` | **every** hover | read the text out of the picture on screen with images.nvim's OCR (tesseract) into a scratch split; a hover with no picture says so |
@@ -271,9 +274,9 @@ range.
 ## Autocmds
 
 Eight augroups. The first two are the trigger and are cleared and rebuilt on
-every `enable()` — which is what makes `enable()` idempotent. The other six
-belong to a float that is on screen, or to the session, and are created the
-first time they are needed.
+every `enable()` — which is what makes `enable()` idempotent. So is
+`HoverPersist`. The other five belong to a float that is on screen, or to the
+session, and are created the first time they are needed.
 
 | Group | Event | Scope | Does |
 | --- | --- | --- | --- |
