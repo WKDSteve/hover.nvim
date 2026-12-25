@@ -2103,6 +2103,8 @@ end
 ---@return string|nil reason why not, where nothing has said it yet
 function M.open()
   if not (_open and float.win()) then
+    -- The float went without telling: the borrowed `gf` would answer this forever. See `M.copy`.
+    keys.release()
     return false, "no hover to open"
   end
   local nothing = "this hover shows nothing that opens"
