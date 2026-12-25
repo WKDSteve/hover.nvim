@@ -49,4 +49,17 @@ describe("hover: the borrowed open key", function()
     hover.hide()
     assert.same("", vim.fn.maparg("gf", "n"))
   end)
+
+  it("gives the key back when the float was closed behind the hover's back", function()
+    config.setup({ paths = { missing = true } })
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "see ./nothing-here.txt now" })
+    vim.api.nvim_win_set_cursor(win, { 1, 6 })
+    assert.is_true(hover.show({ force = true }))
+    vim.api.nvim_win_close(require("hover.float").win(), true)
+
+    vim.fn.maparg("gf", "n", false, true).callback()
+
+    assert.same({ "no hover to open" }, said)
+    assert.same("", vim.fn.maparg("gf", "n"))
+  end)
 end)
