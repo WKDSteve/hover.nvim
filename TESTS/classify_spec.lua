@@ -74,7 +74,8 @@ describe("hover.classify, deciding by shape before any filesystem call", functio
   )
 
   it("classifies a protocol-relative //host/path as https", function()
-    local t = classify.classify("//example.com/a", nil)
+    -- the filetype: on Windows it is a path anywhere but in a web document
+    local t = classify.classify("//example.com/a", nil, "html")
     assert.equals("url", t.type)
     assert.equals("https://example.com/a", t.url)
   end)
