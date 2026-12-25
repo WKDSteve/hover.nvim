@@ -57,7 +57,8 @@ end
 ---@return string
 function M.key(target, opts)
   local mtime = ""
-  if target.path then
+  -- a target that was not looked at on purpose is not looked at for its key
+  if target.path and not target.refused then
     local uv = vim.uv or vim.loop
     local stat = uv.fs_stat(target.path)
     if stat and stat.mtime then

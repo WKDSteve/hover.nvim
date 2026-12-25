@@ -15,6 +15,18 @@
 local cache = require("hover.cache")
 
 describe("hover.cache.key (PERF-46)", function()
+  it("does not look at a refused target: on Windows that connects to its computer", function()
+    local stat, looks = vim.uv.fs_stat, {}
+    vim.uv.fs_stat = function(path)
+      looks[#looks + 1] = path
+    end
+    local refused = { type = "missing", raw = "x", path = "//server/share/x", refused = true }
+    local ok, err = pcall(cache.key, refused)
+    vim.uv.fs_stat = stat
+    assert(ok, err)
+    assert.same({}, looks)
+  end)
+
   local target
 
   before_each(function()
