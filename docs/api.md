@@ -15,6 +15,10 @@ act on, so all of them are safe to bind unconditionally.
 | `hover.enable(opts)` | Configure *and* install the trigger, attach open buffers, apply the keymaps. Idempotent — its two augroups are cleared and rebuilt on every call |
 | `hover.show(opts)` | One hover at the cursor. `opts.force` opens every volume switch, but not the mode |
 | `hover.hide()` | Close the float |
+| `hover.open()` | As `:Hover open`. Returns whether it opened, plus a reason if not |
+| `hover.copy(report)` | As `:Hover copy`; `report(ok, message)` is called once |
+| `hover.ocr()` | As `:Hover ocr`. Returns whether it started, plus a message |
+| `hover.focus()` | As `:Hover focus`. Returns whether the float was entered, plus why not |
 | `hover.dismiss()` | Close it **and keep it away** while the cursor stays on this target |
 | `hover.pin(on)` | Keep this float while the cursor goes elsewhere; omitted, it toggles |
 | `hover.target_under_cursor(bufnr, opts)` | The target under the cursor, or `nil` |
@@ -80,6 +84,7 @@ picture, or no detail left.
 | `hover.set(name, on)` | Turn a single switch on, off, or over. The names are what `hover.switches.names()` returns |
 | `hover.enabled(name)` | Whether one switch is in effect, implications included |
 | `hover.set_auto(which)` | Which target types open by themselves |
+| `hover.set_all(on)` | Every switch, every type and the mode at once, as `:Hover all` |
 | `hover.status()` | `{ mode, switches, auto }` — for a statusline or a report. Each switch carries `enabled` (the chain folded in), `flag` (its own value) and `route` (the words to type at it) |
 | `hover.why()` | Which gate declined at this cursor position |
 
@@ -122,8 +127,8 @@ require("hover.registry").register("your.nvim", {
 })
 ```
 
-Target types a preview can claim: `image`, `pdf`, `office`, `markdown`, `file`,
-`directory`, `url`, `anchor`, `missing`.
+Target types a preview can claim: `image`, `pdf`, `office`, `video`, `markdown`,
+`file`, `directory`, `url`, `anchor`, `missing`, `git`.
 
 ### Several previews for one type
 

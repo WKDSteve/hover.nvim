@@ -26,6 +26,13 @@ generated and gitignored, so it is not in the checkout — run it when you want 
 | `hover.git_batch` | One running `git cat-file --batch-check` per repository: "is this a commit", without a process start |
 | `hover.bare_url` | URLs with no link syntax, in any filetype |
 | `hover.scope` | Whether the cursor sits somewhere a path could be written at all |
+| `hover.md_link` | The markdown link under the cursor, on its text as on its target |
+| `hover.pins` | `links.pins`: a link shown as a file of your own |
+| `hover.auth` | `links.auth`: credentials for named hosts |
+| `hover.linkcache` | `links.cache`: fetched pages kept on disk |
+| `hover.copy` | What the float shows, into the registers |
+| `hover.persist` | Runtime toggles carried to the next session |
+| `hover.tasks` | The hover over a task id, where tasks.nvim is installed |
 | `hover.float` | The window |
 | `hover.notify` | Every announcement, through lib.nvim's notifier |
 | `hover.health` | `:checkhealth hover` — see [health.md](health.md) |
@@ -34,6 +41,8 @@ generated and gitignored, so it is not in the checkout — run it when you want 
 | `hover.preview.dirbrowse` | A directory's entries as data: scan, sort, render — no window, no keymap, no selection, so it can be lifted out later (into filetree.nvim, say) without carrying `hover.init`'s float state with it |
 | `hover.preview.binary` | Is this text at all, and what to say when it is not |
 | `hover.preview.office` | Office documents: the badge, or the converted PDF's page |
+| `hover.preview.dirtree` | A directory listing drawn by filetree.nvim's tree, when it is there |
+| `hover.preview.ps_refusal` | Says so when PowerShell refuses one of the Windows helper scripts |
 | `hover.preview.url` | URL details, optional fetch |
 | `hover.preview.git` | What a commit did, async and kept per repository; fetching and opening one |
 | `hover.preview.media` | Images and PDF pages, via whatever provider is installed |

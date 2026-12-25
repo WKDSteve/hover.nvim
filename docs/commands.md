@@ -58,8 +58,8 @@ be tried rather than decided.
 Whatever this board shows survives a restart when [`persist = true`](configuration.md#persisting-runtime-changes)
 is set — it is written on `VimLeavePre` and read back the next time `enable()` runs.
 
-The type names `:Hover auto` takes are `image`, `pdf`, `office`, `markdown`, `file`,
-`directory`, `url`, `anchor`, `missing` and `git`, plus `position` for a plugin answering
+The type names `:Hover auto` takes are `image`, `pdf`, `office`, `video`, `markdown`,
+`file`, `directory`, `url`, `anchor`, `missing` and `git`, plus `position` for a plugin answering
 about the place the cursor is in. See
 [configuration.md](configuration.md#what-opens-by-itself).
 
