@@ -21,7 +21,7 @@ links = {
 ```
 
 A PDF is paged and magnified, a picture is drawn and cropped, exactly as if
-the link had pointed at it. `<CR>` on the float still opens the **real URL**,
+the link had pointed at it. `gf` on the float still opens the **real URL**,
 because the one thing a stand-in cannot do is be the page.
 
 ## Why it exists

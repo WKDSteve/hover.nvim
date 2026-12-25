@@ -36,14 +36,14 @@ Does the link answer with a document (PDF export, attachment)?
 └── no, it is a page
     └── do you know what it looks like?
         ├── yes ──> pin a PDF or PNG of it    (links.pins)
-        └── no ──> open it in the browser     (<CR> on the float)
+        └── no ──> open it in the browser     (gf on the float)
 ```
 
 | Tool | Shows | Needs | Cost |
 | --- | --- | --- | --- |
 | **Pin** — `links.pins` | a file you made, as that link | a PDF/PNG you saved once | nothing leaves the machine |
 | **Auth** — `links.auth` | the real document, first page | an API token, `links.fetch` and `links.pdf` on | one extra request per link |
-| **Open** — `<CR>` | the real page, in your own browser | nothing | leaves Neovim |
+| **Open** — `gf` | the real page, in your own browser | nothing | leaves Neovim |
 
 What no tool does: render a *logged-in page* inside the float. A page that is a
 JavaScript application (Confluence, Jira) answers an authenticated request with
@@ -98,7 +98,7 @@ from disk. A pinned PDF or image opens by itself; any other file type opens on
 - A pinned link does not update. When the page changes, make the file again.
 - If the file is gone the float says `pinned file not found (links.pins: …)`
   instead of falling back to the login page.
-- `<CR>` on a pinned float opens the **real URL**, not the file.
+- `gf` on a pinned float (or `:Hover open`) opens the **real URL**, not the file.
 
 ## Recipe 2 — authenticate a document download
 
@@ -164,7 +164,7 @@ for that long.
 
 ## Recipe 3 — just open it
 
-`<CR>` on the float opens the link in your default opener, which is your own
+`gf` on the float (or `:Hover open`) opens the link in your default opener, which is your own
 browser with your own session. For a page you only need to look at once, this is
 often the right answer and costs nothing to set up.
 

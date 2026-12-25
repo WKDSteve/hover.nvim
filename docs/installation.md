@@ -11,13 +11,15 @@
 - [lib.nvim](https://github.com/WKDSteve/lib.nvim) — **required**, with no fallback.
   The `:Hover` command composer, the debounce behind `delay_ms`, the notifier, the LRU
   under the preview cache and the autocmd helpers all come from it.
-- No external tools. Everything hover.nvim does on its own is Neovim and the filesystem;
-  the things that shell out — rasterizing a PDF page, converting an office document —
-  belong to [pdfport.nvim](https://github.com/WKDSteve/pdfport.nvim) and are optional.
+- No external tool is required. Some features start external programs when you use them:
+  `git` for commit ids (on by default), `curl` for `links.fetch` and `links.pdf`, a
+  Chromium-based browser for `links.shot`, and the system's opener for `gf`. Rasterizing a
+  PDF page and converting an office document belong to
+  [pdfport.nvim](https://github.com/WKDSteve/pdfport.nvim).
 
-Four optional contributors, none required, each upgrading exactly one row of what the
-float can show: markdown.nvim, images.nvim, pdfport.nvim, gopath.nvim. What each brings
-and what its absence costs is in [integrations.md](integrations.md).
+Optional contributors, none required, each upgrading part of what the float can show:
+markdown.nvim, images.nvim, pdfport.nvim, media.nvim, gopath.nvim and others. What each
+brings and what its absence costs is in [integrations.md](integrations.md).
 [ui.nvim](https://github.com/WKDSteve/ui.nvim) is optional too — it backs `:Hover
 dashboard`'s board, the dwell tooltip and the `?` key panel; without it `:Hover dashboard`
 falls back to the plain message it used before that module existed.
@@ -38,7 +40,7 @@ loaded, and completely inert. Use `config = function() require("hover").enable()
 `enable(opts)` takes the same table `setup()` does, so turning it on and configuring it
 stays one call.
 
-`enable()` is idempotent — its two augroups are cleared and rebuilt on every call — so two
+`enable()` is idempotent — its augroups are cleared and rebuilt on every call — so two
 plugins calling it still leaves one set of autocmds.
 
 ### 2. Do not lazy-load it
@@ -167,7 +169,8 @@ actually called rather than for the module, so "installed" and "answers" cannot 
 apart. The configuration section prints the mode and every switch, and warns where the two
 disagree with each other — `mode = "manual"` with no key bound to `show`, for instance,
 because from the outside that is indistinguishable from a broken plugin. The tools section
-looks for `pdftoppm` and — only when office rendering is on — `soffice`.
+looks for `pdftoppm`, `ffmpeg`/`ffprobe`, `mpv` and — only when office rendering is on —
+`soffice`.
 [health.md](health.md) goes through all five, and through the warnings each one can raise.
 
 ### `soffice` on Windows: installing LibreOffice is not enough

@@ -1,6 +1,9 @@
 # Quickstart
 
-Nothing else is required. Rest the cursor on a path, and a float appears.
+Turn it on once with `require("hover").enable()` (`setup()` alone does nothing, see
+[installation.md](installation.md)). Then rest the cursor on a path to a picture or a
+PDF, or on a commit id, and a float appears. Other targets, a text file included, wait
+for `:Hover show`; `:Hover auto file` lets them open by themselves too.
 
 When one does not, that is the question `:Hover why` exists to answer:
 

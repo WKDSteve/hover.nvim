@@ -12,7 +12,7 @@ act on, so all of them are safe to bind unconditionally.
 | Function | Does |
 | --- | --- |
 | `hover.setup(opts)` | Configure and return. Does **not** switch anything on |
-| `hover.enable(opts)` | Configure *and* install the trigger, attach open buffers, apply the keymaps. Idempotent — its two augroups are cleared and rebuilt on every call |
+| `hover.enable(opts)` | Configure *and* install the trigger, attach open buffers, apply the keymaps. Idempotent — its augroups are cleared and rebuilt on every call |
 | `hover.show(opts)` | One hover at the cursor. `opts.force` opens every volume switch, but not the mode |
 | `hover.hide()` | Close the float |
 | `hover.open()` | As `:Hover open`. Returns whether it opened, plus a reason if not |
