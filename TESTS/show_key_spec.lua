@@ -54,6 +54,24 @@ describe("hover.bindings.keymaps show key", function()
     assert.is_nil(desc("<F5>"))
   end)
 
+  it("gives the key back when vim.keymap.set wraps the function", function()
+    local set = vim.keymap.set
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.keymap.set = function(mode, lhs, rhs, opts)
+      return set(mode, lhs, type(rhs) == "function" and function()
+        return rhs()
+      end or rhs, opts)
+    end
+    local ok, err = pcall(function()
+      hover.enable({ keymaps = { show = "<F5>" } })
+      hover.enable({ keymaps = { show = "<F6>" } })
+    end)
+    vim.keymap.set = set
+    assert.is_true(ok, err)
+    assert.equals(DESC, desc("<F6>"))
+    assert.is_nil(desc("<F5>"))
+  end)
+
   it("leaves a key somebody else mapped since", function()
     hover.enable({ keymaps = { show = "<F5>" } })
     vim.keymap.set("n", "<F5>", "<Nop>", { desc = "mine" })

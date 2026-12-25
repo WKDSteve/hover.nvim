@@ -540,8 +540,13 @@ local function own(lhs)
   if not pcall(vim.keymap.set, "n", lhs, rhs, { desc = SHOW_DESC }) then
     return
   end
+  -- The mapping that is new, not the one that calls `rhs`: whoever wraps `vim.keymap.set` (runtime-analysis.nvim counts
+  -- keys that way) binds a function of its own around it.
   local bound = find_map(vim.api.nvim_get_keymap("n"), function(map)
-    return map.callback == rhs
+    return map.desc == SHOW_DESC
+      and not find_map(before, function(old)
+        return old.lhsraw == map.lhsraw and old.callback == map.callback
+      end)
   end)
   if not bound then
     return
