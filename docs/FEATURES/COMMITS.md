@@ -14,6 +14,7 @@ same for another repository. For the switch and the keys see
 | `gf` in the float | the whole commit with its patch, in a split |
 | `gf`, commit missing here | its web page |
 | `gF`, commit missing here | fetch it from `origin`, then show it |
+| `Y`, `:Hover copy`, commit missing here | its web address alone; without one, the float's text |
 
 ## Which repository
 

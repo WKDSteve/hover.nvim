@@ -331,6 +331,42 @@ describe("the commit hover", function()
       assert.same({}, ran("fetch"))
     end)
 
+    --- What `Y` and `:Hover copy` put away. The clipboard is left alone.
+    local function copied()
+      local copy = require("hover.copy")
+      local put, got = copy.put, nil
+      copy.put = function(taken)
+        got = taken
+      end
+      local ok, err = pcall(hover.copy, function() end)
+      copy.put = put
+      assert.is_true(ok, err)
+      return got
+    end
+
+    it("is copied as its web address alone", function()
+      open(a, "see a1b2c3d4", "a1b2c3d4")
+      hover.show({ force = true })
+      shows("no such object")
+      assert.equals("https://github.com/WKDSteve/tool.nvim/commit/a1b2c3d4", copied())
+    end)
+
+    it("is copied as what the float says where it has no web address", function()
+      F.git(a, "remote", "remove", "origin")
+      open(a, "see a1b2c3d4", "a1b2c3d4")
+      hover.show({ force = true })
+      shows("no such object")
+      assert.equals("no such object in tool.nvim", copied())
+    end)
+
+    it("leaves the copy of a commit that is here its whole text", function()
+      local short = F.commit(a, "made second")
+      open(a, "see " .. short, short)
+      hover.show({ force = true })
+      shows("1 file changed")
+      assert.equals(text(), copied())
+    end)
+
     it("opens its web page with `gf`", function()
       local opened
       local ui_open, had = vim.ui.open, package.loaded.open
