@@ -51,9 +51,9 @@ key you have mapped yourself since then is left alone.
 | `ocr_keys.ocr` | `gO` | **every** hover | read the text out of the picture on screen with images.nvim's OCR (tesseract) into a scratch split; a hover with no picture says so |
 | `zen_keys.toggle` | `F` | hovers with a target | the float on (almost) the whole editor, and back; pins by default |
 | `transport_keys.toggle` | `<CR>` | hovers that can play — a video | first press decodes a run and plays it; every press after starts and stops it |
-| `transport_keys.forward` | `.` | as above, once a run is loaded | one frame on, and pause |
-| `transport_keys.back` | `,` | as above | one frame back, and pause |
-| `transport_keys.seek_forward` | `<Right>` | as above | a jump of `video.seek_seconds` (default 5) on, and pause; clamped to the file |
+| `transport_keys.forward` | `.` | as above | one frame on, and pause; acts only once a run is loaded |
+| `transport_keys.back` | `,` | as above | one frame back, and pause; likewise |
+| `transport_keys.seek_forward` | `<Right>` | as above | a jump of `video.seek_seconds` (default 5) on, and pause; clamped to the file; likewise |
 | `transport_keys.seek_back` | `<Left>` | as above | the same jump back |
 | `scroll_keys.down` | `<M-PageDown>`, `<C-Down>` | scrollable hovers only | next screenful of lines, or next PDF page |
 | `scroll_keys.up` | `<M-PageUp>`, `<C-Up>` | scrollable hovers only | back |
@@ -225,7 +225,7 @@ reason it earns a glyph is that it comes back the moment the parent does.
 
 The top row, `everything`, is the whole board in one key — `:Hover all`. Its
 state column counts rather than guesses: `on` only when every row below it is
-on, `off` only when none is, and a fraction (`8/25`) the rest of the time.
+on, `off` only when none is, and a fraction (`8/27`) the rest of the time.
 Turning it on means mode `auto` **and** page screenshots, which render a
 hovered link in a headless browser; turning it off leaves the plugin quiet.
 The board never opens with the cursor on it — a reflexive `<CR>` there is not
@@ -253,7 +253,7 @@ left out. The list itself, so this cheatsheet is one:
 | asking | `:Hover show` &middot; `:Hover why` &middot; `:Hover pin` &middot; `:Hover focus` &middot; `:Hover next` &middot; `:Hover open` &middot; `:Hover copy` &middot; `:Hover ocr` |
 | the float on screen | `:Hover zen` &middot; `:Hover resize` &middot; `:Hover zoom` &middot; `:Hover nav` &middot; `:Hover border` |
 | volume | `:Hover mode` &middot; `:Hover toggle` &middot; `:Hover all` &middot; `:Hover auto` &middot; `:Hover dashboard` |
-| switches | `:Hover links` &middot; `:Hover links web` &middot; `:Hover links web fetch` &middot; `:Hover links web fetch pdf` &middot; `:Hover links web shot` &middot; `:Hover links web shot eager` &middot; `:Hover paths` &middot; `:Hover paths missing` &middot; `:Hover paths missing notify` &middot; `:Hover paths code` &middot; `:Hover positions` &middot; `:Hover images` &middot; `:Hover office` |
+| switches | `:Hover links` &middot; `:Hover links web` &middot; `:Hover links web fetch` &middot; `:Hover links web fetch pdf` &middot; `:Hover links web shot` &middot; `:Hover links web shot eager` &middot; `:Hover paths` &middot; `:Hover paths missing` &middot; `:Hover paths missing notify` &middot; `:Hover paths code` &middot; `:Hover commits` &middot; `:Hover positions` &middot; `:Hover images` &middot; `:Hover office` |
 | kept pages | `:Hover links cache` |
 
 `:Hover` is registered from `plugin/hover.lua`, so it exists before `setup()`
@@ -287,7 +287,7 @@ every `enable()` — which is what makes `enable()` idempotent. So is
 | `HoverBuf<n>` | `CursorMoved` | one buffer | trigger, under `trigger = { "cursor" }` |
 | `HoverBuf<n>` | `BufLeave`, `InsertEnter` | one buffer | `hide_unless_pinned()` — leaving the buffer and entering insert are exactly the moments something was pinned *for* |
 | `HoverBuf<n>` | `BufWipeout` | one buffer | take back everything this buffer's group installed: the autocmds, their records in `lib.nvim`'s autocmd registry, and the group itself. A wiped buffer drops its buffer-local autocmds, but the group name carries the buffer number, which is never asked for twice, so nothing else would ever drop the records or the empty group. `detach_all()` does the same for every attached buffer |
-| `HoverDismiss` | `CursorMoved`, `CursorMovedI`, `InsertEnter`, `BufLeave`, `WinScrolled` | global | close the float that is open. `CursorMoved` alone would not do: leaving insert or switching windows must clear it too, or a stale float outlives what it described. A `CursorMoved` or `WinScrolled` that reports a move from before the float (Neovim reports it on the next pass of its main loop) does not count |
+| `HoverDismiss` | `CursorMoved`, `CursorMovedI`, `InsertEnter`, `BufLeave`, `WinScrolled` | global | close the float that is open, unless it is pinned. `CursorMoved` alone would not do: leaving insert or switching windows must clear it too, or a stale float outlives what it described. A `CursorMoved` or `WinScrolled` that reports a move from before the float (Neovim reports it on the next pass of its main loop) does not count |
 | `HoverFocusLeave` | `WinLeave` | the float's buffer, while `:Hover focus` has the reader inside | end the visit when the reader leaves the float by mouse or `<C-w>w`: dismissal back, the visit's pin released, no jump back to the origin window |
 | `HoverGit` | `VimLeavePre` | global, once per session | end the gits a commit hover started and that still run, a fetch above all: Neovim leaves its child processes alive when it quits |
 | `HoverMedia` | `VimLeavePre` | global, once per session | delete the PNGs rasterized from PDF pages |
@@ -349,7 +349,7 @@ Defined on demand with `default = true`, so a colorscheme still wins.
 | Variable | Effect |
 | --- | --- |
 | `vim.g.hover_disable` | `true` forces `mode = "off"`, outranking anything a plugin configured |
-| `vim.g.loaded_hover` | Set by `plugin/hover.lua`; set it yourself to suppress `:Hover` entirely |
+| `vim.g.loaded_hover` | Set by `plugin/hover.lua`; set it yourself to keep that file from registering `:Hover` (`enable()` still registers it) |
 
 `vim.g.hover_disable` is where a user says "not on this machine" from a plugin
 spec's `init`, before anything loads. `hover.set_mode()` keeps it in step, so

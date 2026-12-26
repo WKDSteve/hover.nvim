@@ -2,8 +2,9 @@
 
 Everything a plugin or a config can call. `:help hover-api` is the same list offline.
 
-Every function that acts on the float on screen returns `false` when there is nothing to
-act on, so all of them are safe to bind unconditionally.
+A function that acts on the float on screen returns `false` when there is nothing to act
+on, so it is safe to bind unconditionally. Two return nothing: `hide`, and `copy`, which
+answers through the `report` function it needs.
 
 ---
 

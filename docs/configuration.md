@@ -134,7 +134,7 @@ clearing their flag, so turning it back on restores what you had.
 | `video.play_scale` | `2.5` | How much larger the **box** is while playing — `max_width`/`max_lines` scaled, capped to the editor's own rows and columns. The float and the canvas are both built from that one number, so they grow together. A cell carries two pixel rows, so the 20-line default is a 38-pixel picture; this is the sharpness knob. `1` is the still's size. |
 | `video.fps` | `12` | Stills per second in a played run, and the rate they are painted at. |
 | `video.run` | `24` | Stills one decoded window holds — two seconds at 12 fps. |
-| `video.run_width` | `nil` | Pixel width of a run's stills before they are sampled into cells. `nil` sizes it from the canvas (twice its width in cells, floored at media.nvim's default). |
+| `video.run_width` | `nil` | Pixel width of a run's stills before they are sampled into cells. `nil` sizes it from the canvas: its width in cells times two with half blocks, times four with sextants, and at least 320. |
 
 ## Keys
 
@@ -169,7 +169,7 @@ borrow condition is in [BINDINGS.md](BINDINGS.md).
 | `dir_keys.expand` | none | **only while filetree.nvim's own tree drew the mini filetree** — show the selected folder open in place, its entries indented under it, or close it again (`dir_keys = { expand = { "o" } }`). No key by default: a hover is a flat listing unless you ask, because the float goes on the next cursor move and grows under the cursor with every folder opened. `nav_keys.right` still steps into the folder. See [DIRECTORY.md](FEATURES/DIRECTORY.md) |
 | `position_keys.next` | `{ "<M-n>" }` | **position hovers only**, and only where more than one contribution is registered — see [When two plugins answer](#when-two-plugins-answer) |
 | `transport_keys.toggle` | `{ "<CR>" }` | hovers that **can play** — a video. First press decodes a run and starts it, every press after starts and stops it. `<CR>` moves down a line unbound: not a prefix, and not `mapleader` — see [Playing a video](#playing-a-video) for the two keys this replaced |
-| `transport_keys.forward` | `{ "." }` | as above, once a run is loaded: one frame on, and pause. mpv's own frame-step key |
+| `transport_keys.forward` | `{ "." }` | as above; once a run is loaded: one frame on, and pause. mpv's own frame-step key |
 | `transport_keys.back` | `{ "," }` | as above, one frame back |
 | `transport_keys.seek_forward` | `{ "<Right>" }` | as above: a jump of `video.seek_seconds` on, and pause. mpv's own seek key; plain arrows are neither a prefix nor `mapleader`, and `scroll_keys` uses Ctrl+arrows |
 | `transport_keys.seek_back` | `{ "<Left>" }` | as above, the same jump back |
@@ -325,8 +325,9 @@ contributed previewer sees. The last four were documented as options before
 they were wired to the configuration at all; they are now.
 
 Both `media.nvim` (with ffmpeg) and `images.nvim` (with ImageMagick) have to be
-installed. Without either, `<CR>` is bound but the still stays — the same
-degradation every other optional step here makes.
+installed for this. Without `media.nvim` or ffmpeg there is no still either: the
+hover is a badge that says why, and `<CR>` is not bound. Without the block
+renderer (`images.nvim` with ImageMagick), `<CR>` is bound but the still stays.
 
 **Sound rides along when there is something to play it with:** a track in the
 file and mpv on PATH. Neither is required — no track, or no mpv, and the run
@@ -369,7 +370,8 @@ spec before anything loads — one setting rather than two that can disagree:
 That outranks anything a plugin configures: a host enabling its hover cannot override you
 switching the feature off, **including its keymaps**. An explicit request opens every
 volume switch but not this one, because a veto a keypress can defeat is not a veto.
-`vim.g.loaded_hover = true` goes one step further and suppresses even `:Hover`.
+`vim.g.loaded_hover = true` goes one step further: `plugin/hover.lua` then registers no `:Hover`
+(an `enable()` call still does).
 
 ## What opens by itself
 
