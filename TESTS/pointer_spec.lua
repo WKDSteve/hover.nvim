@@ -55,7 +55,13 @@ describe("hover.pointer: <cfile> at a position", function()
           vim.api.nvim_win_set_cursor(0, { 1, byte - 1 })
           local ok, want = pcall(vim.fn.expand, "<cfile>")
           local got = bare._cfile_at(line, byte - 1)
-          assert.are.equal(ok and want or "", got, ("col %d of %q"):format(byte - 1, line))
+          want = ok and want or ""
+          -- The one difference, and a wanted one: on Windows Neovim drops the drive letter of `C:\\...` once
+          -- the cursor stands behind it, which would name the same path on the current drive.
+          if got:find("^%a:\\") and want == got:sub(3) then
+            want = got
+          end
+          assert.are.equal(want, got, ("col %d of %q"):format(byte - 1, line))
         end
       end
     end)

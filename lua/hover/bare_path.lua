@@ -334,7 +334,8 @@ end
 ---@internal
 --- What `<cfile>` would read with the cursor on byte `col` (0-based). `expand()` only knows the cursor, so this
 --- follows Neovim's `file_name_in_line`: the next 'isfname' character at or behind `col`, widened both ways, with
---- its rules for URLs, drive letters, `\ ` and one trailing punctuation mark. TESTS/pointer_spec.lua holds it
+--- its rules for URLs, drive letters (kept also where Neovim on Windows drops them), `\ ` and one trailing
+--- punctuation mark. TESTS/pointer_spec.lua holds it
 --- against `expand("<cfile>")` column by column.
 ---@param line string
 ---@param col integer
