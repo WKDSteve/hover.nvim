@@ -78,6 +78,7 @@ what is left for a person (`judge` and `manual`).
 | `hover-video-enter` | — | `<CR>` twice, once and three times on a real video (ffmpeg), the players and the question for the monitor slow stand-ins: one player at most, stopped by the second press, the still back, the editor answers in between; the same with the player of the system. Linux, needs media.nvim | the picture, the mpv window, two monitors |
 | `hover-ocr-fake` | — | `gO` with the real images.nvim and a tesseract stand-in: one start for the picture on screen, its text in the scratch split; no picture, no tesseract: said in one line | `hover-ocr` with the real tesseract |
 | `hover-links-trigger` | — | bare paths and commit ids off, no source registered, the real CursorHold: a markdown link and (with `links web`) an address open by themselves; no trigger in a buffer where no link could; `:Hover links on` and `:Hover auto <type>` reach the buffers opened before | — |
+| `hover-mouse-trigger` | — | `trigger = { "mouse" }` with real pointer moves (`nvim_input_mouse`): the file under the pointer opens, the cursor stays; on the float it stays; nothing over other text, behind a line, the number column, the status line, a closed fold; a second window; the reader's `<MouseMove>` mapping runs; beside `CursorHold` neither takes the other's float | a real mouse in a terminal |
 
 The network in a sheet is a stub (`_G.net_stub` in `TESTS/sheets/_helpers.lua`
 replaces `lib.nvim.net.curl`): nothing is spawned or connected, the process
@@ -118,6 +119,7 @@ is about that module specifically, as opposed to the module merely being
 | `copy.lua` | `copy_spec.lua` | the clipboard stubbed (lib.nvim's `copy_to_clipboard` may start a process the guards refuse); the text path through a real float, the picture path through `take` |
 | `init.lua` (a file of a directory hover) | `open_literal_spec.lua` | opened by its real name, in the window of the hover or, when that one is gone, in the current one |
 | `init.lua` (`ocr`) | `ocr_spec.lua` | `:Hover ocr` / `gO` on a real float: the answers that never reach images.nvim (no hover, no picture) and the key borrow; the OCR itself is images.nvim's |
+| `pointer.lua` | `pointer_spec.lua` | the `<cfile>` reading at a position against `expand()`, when the key listener is registered, which hover the pointer may open and close; the real mouse events are the sheet `hover-mouse-trigger` |
 | `float.lua` | `registry_spec.lua`, `resize_spec.lua`, `zen_spec.lua`, `zoom_spec.lua`, `video_spec.lua` | the most heavily exercised module in the suite; every sizing/positioning path is driven through a real float |
 | `formats.lua` | `video_spec.lua` | data table + three lookups; no dedicated file needed |
 | `git_batch.lua` | `git_batch_spec.lua` | real git; the end with a killed Neovim included |

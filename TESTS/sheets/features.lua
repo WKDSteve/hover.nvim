@@ -47,6 +47,13 @@ return {
     docs = "docs/commands.md",
   },
   {
+    id = "hover.mouse-trigger",
+    title = "Resting the mouse pointer on a target shows it, without moving the text cursor",
+    surface = { "config:trigger" },
+    perf = "skip:starts no process of its own: what opens is the hover of the target's type",
+    docs = "docs/configuration.md",
+  },
+  {
     id = "hover.git-object",
     title = ":Hover show on a commit id in prose shows what git show --stat says about it",
     surface = { "command:Hover show" },

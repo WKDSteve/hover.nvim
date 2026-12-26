@@ -384,7 +384,7 @@ function M.size_for(lines, opts)
   end
   local width, height = measure(lines or {}, opts)
   if not opts.center then
-    height = M.fit_height(height, opts.border)
+    height = M.fit_height(height, opts.border, opts.anchor)
   end
   return width, height
 end
@@ -400,9 +400,10 @@ end
 --- window it lands in.
 ---@param height integer
 ---@param border string|string[]|nil
+---@param anchor? integer[] `{ screenrow, screencol }` the float sits next to instead of the cursor
 ---@return integer
-function M.fit_height(height, border)
-  local row = cursor_cell(anchor_win())
+function M.fit_height(height, border, anchor)
+  local row = anchor and anchor[1] or cursor_cell(anchor_win())
   if not row then
     return height
   end
@@ -612,6 +613,9 @@ function M.open(lines, opts)
   else
     local cur_win = anchor_win()
     local sp_row, sp_col = cursor_cell(cur_win)
+    if opts.anchor then
+      sp_row, sp_col = opts.anchor[1], opts.anchor[2]
+    end
     if sp_row and sp_col then
       -- `height` is already cut to the side that has room (`M.size_for`);
       -- this picks that side. A canvas keeps its size, so it moves above the

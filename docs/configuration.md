@@ -34,9 +34,38 @@ default rather than extending it, which is what a list should mean. `{}` binds n
 | `mode` | `"auto"` | `auto` \| `manual` \| `off`. The switch above every other switch — see [Modes](#modes). |
 | `auto_hover` | `{ "image", "pdf", "git" }` | Which target types the automatic trigger opens a float for. A list of type names, `true` for every type, or `false` for none. Gates the **trigger** only: `:Hover show` answers for every type regardless. See [What opens by itself](#what-opens-by-itself). |
 | `persist` | `true` | Write `mode`, `auto_hover` and every switch back over this configuration the next time `enable()` runs, so a runtime change outlives the session it was made in. `false` for a session-only override instead. See [Persisting runtime changes](#persisting-runtime-changes). |
-| `trigger` | `{ "CursorHold" }` | `"CursorHold"` follows `'updatetime'` and adds `delay_ms` on top. `"cursor"` is CursorMoved plus this plugin's own debounce — `delay_ms` is then absolute, and nothing fires while the cursor stands still. `"mouse"` also needs `:set mousemoveevent`, which is never set for you. |
+| `trigger` | `{ "CursorHold" }` | `"CursorHold"` follows `'updatetime'` and adds `delay_ms` on top. `"cursor"` is CursorMoved plus this plugin's own debounce — `delay_ms` is then absolute, and nothing fires while the cursor stands still. `"mouse"` is about what the mouse pointer rests on, and needs `vim.o.mousemoveevent = true` in your config: see [The mouse trigger](#the-mouse-trigger). |
 | `delay_ms` | `250` | Debounce before the float opens. |
 | `filetypes` | `"*"` | `FileType` pattern the hover attaches on. A non-empty `'buftype'` is excluded regardless — a picker, a file tree, a terminal or a dashboard has no document to hover in. |
+
+### The mouse trigger
+
+```lua
+vim.o.mousemoveevent = true -- without it Neovim reports no pointer moves, and nothing happens
+require("hover").enable({ trigger = { "CursorHold", "mouse" } })
+```
+
+`'mousemoveevent'` is a global option, so hover.nvim neither sets nor restores it; `'mouse'` must be on for
+Normal mode as well. `:checkhealth hover` says so when `"mouse"` is configured and either is off.
+
+With it, resting the pointer for `delay_ms` on a path, a link or any other target opens its hover next to the
+pointer. The text cursor does not move. The window under the pointer need not be the current one. Nothing opens
+over a status line, a window bar, a number or sign column, a closed fold, behind the end of a line, or in Insert
+mode; the pointer on the float itself leaves it there. Pointer moves are read with `vim.on_key`, so a
+`<MouseMove>` mapping of yours or of another plugin keeps working.
+
+The pointer closes only a hover it opened itself. It replaces neither a pinned or focused hover nor one asked
+for with `:Hover show`, and a `"CursorHold"` or `"cursor"` trigger beside it leaves the pointer's hover alone
+while the cursor stands still. Opening by itself, it obeys the same switches as the cursor triggers
+(`auto_hover`, `links`, `paths`, fetching): nothing is loaded that resting the cursor would not load.
+
+Two limits:
+
+- **gopath.nvim is not asked for the pointer**, since it reads at the cursor only. A shortened path
+  (`...nvim/init.lua`) or a bare name found through `'path'` previews with the cursor or `:Hover show`, not
+  with the mouse.
+- **Concealed text** (`'conceallevel'`): Neovim reports the pointer's position as if nothing were hidden. In a
+  markdown line, text drawn behind a hidden `](url)` can still count as part of that link.
 
 ## What the float looks like
 

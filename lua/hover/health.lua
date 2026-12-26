@@ -321,6 +321,21 @@ local function check_config()
     end
   end
 
+  -- The "mouse" trigger is inert the same way: with either option off no pointer move arrives.
+  if vim.tbl_contains(config.get().trigger or {}, "mouse") then
+    if not vim.o.mousemoveevent or not vim.o.mouse:find("[anv]") then
+      health.warn(
+        'trigger "mouse" is set, but no pointer move arrives -- resting the pointer opens nothing',
+        {
+          "Add to your config: `vim.o.mousemoveevent = true`",
+          "and keep 'mouse' on for Normal mode (`vim.o.mouse = \"a\"`). hover.nvim sets neither.",
+        }
+      )
+    else
+      health.ok("trigger \"mouse\": 'mousemoveevent' and 'mouse' are on")
+    end
+  end
+
   -- The resize wheel is *inert* without 'mouse', not broken, and from the
   -- outside those look identical: a chord that arrives and does nothing, and
   -- one that never arrives at all. Reported here because the difference is
