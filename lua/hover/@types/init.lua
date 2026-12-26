@@ -309,7 +309,11 @@
 ---@field lines? string[] # What a position preview answered, to see whether the pointer got the same again.
 ---@field row? integer # Cursor row a position preview answered for.
 ---@field col? integer # Cursor column a position preview answered for, so `hover.next_position` can ask the same place again.
----@field position_nth? integer # Which answer for that place is on screen: 1-based, counting only contributions that answered.
+---@field entry? table # The registry entry whose position answer is on screen; `hover.next_position` steps on behind it.
+---@field content? Hover.Content # The position answer itself, to put it back when a later step finds nothing.
+---@field place? string # What the position question was about: the cursor's cell, or the word under the pointer.
+---@field text? string # The line it was about, to see whether it is still the same one.
+---@field late? boolean # The position answer came later than it was asked for: the trigger does not ask again for the same place.
 ---@field offset? integer # Lines skipped, for a text preview.
 ---@field line? integer # Line the target named (`init.lua:42`).
 ---@field line_end? integer # Last line, when the target named a range.
@@ -340,6 +344,32 @@
 ---@field dir_expanded? string[] # The folders of this directory hover the reader opened in place. Gone when the hover steps into another directory.
 ---@field dir_expandable? boolean # Whether what drew the listing can show a folder open in place -- see `Hover.Content.dir_expandable`.
 ---@field dir_selected? integer # 1-based index into `dir_entries` -- the row `nav_keys`/`dir_keys.click` act on. Reset to 1 whenever `dir_dir` changes.
+
+--- A position question whose answer is still out (`Hover.PositionFn`). Kept
+--- beside `Hover.Open`, which stays what is on screen until there is something
+--- to put in its place.
+---@class Hover.Asking
+---@field bufnr integer
+---@field win integer
+---@field row integer # 1-based
+---@field col integer # 0-based byte
+---@field place string # See `Hover.Open.place`.
+---@field text string # The line at `row` when it was asked.
+---@field at integer[] # Where the cursor stood: window, buffer, line, column.
+---@field mode string # First letter of the mode it was asked in.
+---@field pointer? boolean # Asked for the mouse pointer: its place counts, not the cursor's.
+---@field anchor? integer[] # `{ screenrow, screencol }` of the pointer.
+---@field force boolean
+---@field requested? boolean
+---@field step? boolean # Asked by `hover.next_position`.
+---@field ring? table # The entry a step goes on behind.
+---@field behind? Hover.Open # What was on screen when a step was asked.
+---@field frame? integer # The float on screen while it waits; gone means closed.
+---@field state? Hover.Open # Set once a placeholder or the answer of this question is on screen.
+---@field entry? table # The registry entry that is waited for.
+---@field cancel? fun() # Ends that entry's request.
+---@field id? string # Dismissal identity of the pending answer.
+---@field late? boolean # The answer came through `on_result`.
 
 -- #####################################################################
 -- classify.lua
@@ -414,7 +444,14 @@
 --- itself: a deprecated call on this line, how often this token occurs, what
 --- this module is. Declared as an alias for the same reason as `SourceFn`
 --- (`LLS-13`).
----@alias Hover.PositionFn fun(bufnr: integer, row: integer, col: integer): Hover.Content|nil
+---
+--- **Answering later.** Where `on_result` is passed, it may return
+--- `{ pending = true, lines?, title?, cancel?, quiet? }` instead and call
+--- `on_result` with the content, or nil to decline after all. Where it is nil
+--- -- a caller that cannot wait, or a hover.nvim without
+--- `registry.async_positions` -- it answers at once or declines. The full
+--- contract is in docs/api.md, "An answer that comes later".
+---@alias Hover.PositionFn fun(bufnr: integer, row: integer, col: integer, on_result?: fun(content: Hover.Content|nil)): Hover.Content|nil
 
 --- "How do I preview a target of this type?" Returning nil declines, and
 --- the built-in preview runs instead.

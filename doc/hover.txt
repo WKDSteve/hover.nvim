@@ -1146,6 +1146,31 @@ A `sources` or `positions` entry may be a table rather than a function --
 { fn = ..., on_request = true } -- and is then asked only for an explicit
 `:Hover show`. That is for an answer costing a process start.
 
+                                                          *hover-position-late*
+A position preview may answer later instead of blocking. It is handed a fourth
+argument, `on_result`, and returns a pending answer: >lua
+  fn = function(bufnr, row, col, on_result)
+    if not on_result then
+      return nil  -- nobody can wait: block, or decline
+    end
+    local job = start(function(text)
+      on_result(text and { lines = { text } } or nil)
+    end)
+    return {
+      pending = true,
+      lines = { "asking..." },  -- placeholder; leave out for none
+      cancel = function() job:kill() end,
+    }
+  end
+<
+`on_result` is called once, from any context; nil declines, and the next
+contribution is asked. `quiet = true` shows nothing before the answer.
+`cancel` is called when nobody waits any more. There is no timeout. The answer
+is shown only while the question stands: same buffer and window, line
+unchanged, cursor (for the "mouse" trigger: the pointer) still there, no newer
+request, float not closed. Older versions pass no `on_result`;
+`require("hover.registry").async_positions` is true where it is passed.
+
 A plugin should call register() under its own name instead of using this
 field: everything registered through `contribute` shares the single name
 "user", so two callers would silently delete each other.

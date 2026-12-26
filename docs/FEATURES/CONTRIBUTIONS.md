@@ -33,9 +33,18 @@ module is, insights.nvim says who imports it. First-match-wins is right for a
 *source* — those compete to describe the same target — and wrong here, where
 the answers are different sentences about the same place and the loser is
 invisible rather than outranked. Which one won was decided by plugin load
-order. `<M-n>` and `:Hover next` step between them; `registry.position_at`
-takes an `nth` over the contributions that *answer*, so one that declines is
-not a page the reader steps past.
+order. `<M-n>` and `:Hover next` step between them: only the contributions
+behind the one on screen are asked (`opts.ring` of `registry.position_at`), so
+one that declines is not a page the reader steps past, and an expensive one is
+not asked again merely to be counted.
+
+**An answer may come later.** A translation or a process result must not freeze
+the editor, so a position preview may return a pending answer and deliver it
+through the `on_result` it was handed; the contract is in
+[api.md](../api.md#an-answer-that-comes-later). hover.nvim shows it only while
+the question still stands, and asks the next contribution only after the one
+before it has declined — never several at once, so nothing is sent anywhere for
+a reader who has moved on.
 
 Stepped rather than merged on purpose: `Hover.Content` is shaped for one
 answer — one title, one filetype, one optional canvas — and merging two would

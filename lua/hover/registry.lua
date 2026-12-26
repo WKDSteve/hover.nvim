@@ -51,6 +51,12 @@
 
 local M = {}
 
+--- A position preview may answer later, through the `on_result` it is handed
+--- (`Hover.PositionFn`). A plugin that also has to work with an older
+--- hover.nvim reads this, or simply looks whether that argument is there: an
+--- older hover.nvim has neither.
+M.async_positions = true
+
 -- `Hover.Contribution`, `Hover.SourceFn` and `Hover.PreviewFn` are declared in
 -- `hover.@types`. Re-declaring them here duplicated every field: an alias name
 -- is global to LuaLS, and reopening a class to restate a field is a
@@ -292,6 +298,114 @@ function M.preview_names(target_type)
   return out
 end
 
+---@internal
+--- What counts as an answer, the same for one given at once and one given later.
+---@param content any
+---@return Hover.Content|nil
+local function answer_of(content)
+  if type(content) == "table" and type(content.lines) == "table" and #content.lines > 0 then
+    return content
+  end
+  return nil
+end
+
+---@internal
+--- Ask one position preview. Returns its answer, nil when it declines, or --
+--- only with `on_result` -- its pending answer: `on_result` then gets the real
+--- one (or nil) exactly once, on the main loop, unless `cancel` of the returned
+--- table ran first. A pending answer to a caller that cannot wait is a decline.
+---@param fn function
+---@param bufnr integer
+---@param row integer
+---@param col integer
+---@param on_result? fun(content: Hover.Content|nil)
+---@return Hover.Content|nil
+local function ask_position(fn, bufnr, row, col, on_result)
+  local returned, waiting, early = false, false, nil
+  local sink
+  if on_result then
+    sink = function(content)
+      if not returned then
+        -- Answered before returning (a cache hit): kept for below.
+        early = early or { content }
+      elseif waiting then
+        waiting = false
+        -- Scheduled: the answer may come from a fast event context (a process or
+        -- request callback), where no window can be opened.
+        vim.schedule(function()
+          on_result(answer_of(content))
+        end)
+      end
+    end
+  end
+
+  -- `pcall` for the same reason as `source_at`: one broken contribution must
+  -- not take the hover down for every other.
+  local ok, content = pcall(fn, bufnr, row, col, sink)
+  returned = true
+  if not ok or type(content) ~= "table" then
+    return nil
+  end
+  if not content.pending then
+    return answer_of(content)
+  end
+
+  local cancel = content.cancel
+  if not sink then
+    -- Nobody can take the answer: end what was started for it.
+    if type(cancel) == "function" then
+      pcall(cancel)
+    end
+    return nil
+  end
+  if early then
+    return answer_of(early[1])
+  end
+  waiting = true
+  -- A copy: the contributor's own table stays as it made it.
+  local pending = vim.tbl_extend("force", {}, content)
+  pending.cancel = function()
+    if not waiting then
+      return
+    end
+    waiting = false
+    if type(cancel) == "function" then
+      pcall(cancel)
+    end
+  end
+  return pending
+end
+
+---@internal
+--- The position entries to ask, in the order to ask them.
+---@param ring? table an entry: start behind it, wrap around, leave it out
+---@param after? table an entry: only those that come behind it in that order
+---@return table[]
+local function walk(ring, after)
+  local order = positions
+  if ring then
+    for i, entry in ipairs(positions) do
+      if entry == ring then
+        order = {}
+        for k = 1, #positions - 1 do
+          order[k] = positions[(i + k - 1) % #positions + 1]
+        end
+        break
+      end
+    end
+  end
+  if not after then
+    return order
+  end
+  for i, entry in ipairs(order) do
+    if entry == after then
+      return vim.list_slice(order, i + 1)
+    end
+  end
+  -- Registered again since it was asked: nothing says where to go on.
+  return {}
+end
+
 --- Ask every registered *position* preview, in registration order, for
 --- something to say about this cursor position. The first one that answers
 --- wins.
@@ -320,30 +434,37 @@ end
 --- are there" -- finding out would mean calling every contribution on every
 --- trigger, which is exactly the cost `on_request` exists to avoid. The reader
 --- discovers a second answer by asking for it.
+---
+--- **Answers that come later.** Only a caller that passes `opts.on_result` can
+--- take one; contributions then get a fourth argument and may return a pending
+--- answer (see `Hover.PositionFn`), which counts as an answer and is returned
+--- with `pending = true` and a `cancel`. `on_result` receives what it turns out
+--- to be, nil for a decline; the caller then asks on with `opts.after = entry`,
+--- the third return value. `opts.ring = entry` walks every *other* entry,
+--- starting behind that one, which is how a hover steps on without asking the
+--- earlier ones again. Without `on_result` nothing changes.
 ---@param bufnr integer
 ---@param row integer 1-based
 ---@param col integer 0-based
----@param opts? { force?: boolean, nth?: integer } `nth` is 1-based, over the contributions that *answer*
+---@param opts? { force?: boolean, nth?: integer, on_result?: fun(content: Hover.Content|nil), ring?: table, after?: table } `nth` is 1-based, over the contributions that *answer*
 ---@return Hover.Content|nil content
 ---@return string|nil name the plugin that answered, for the dismissal identity
+---@return table|nil entry what to hand back as `after` or `ring`
 function M.position_at(bufnr, row, col, opts)
-  local force = type(opts) == "table" and opts.force == true
-  local want = math.max(1, math.floor((type(opts) == "table" and opts.nth) or 1))
+  opts = type(opts) == "table" and opts or {}
+  local force = opts.force == true
+  local want = math.max(1, math.floor(opts.nth or 1))
   local seen = 0
-  for _, entry in ipairs(positions) do
+  for _, entry in ipairs(walk(opts.ring, opts.after)) do
     if force or not entry.on_request then
-      -- `pcall` for the same reason as `source_at`: one broken contribution
-      -- must not take the hover down for every other.
-      local ok, content = pcall(entry.fn, bufnr, row, col)
-      if
-        ok
-        and type(content) == "table"
-        and type(content.lines) == "table"
-        and #content.lines > 0
-      then
+      local content = ask_position(entry.fn, bufnr, row, col, opts.on_result)
+      if content then
         seen = seen + 1
         if seen == want then
-          return content, entry.name
+          return content, entry.name, entry
+        end
+        if content.pending and content.cancel then
+          content.cancel()
         end
       end
     end

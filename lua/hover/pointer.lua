@@ -82,6 +82,16 @@ local function character_at(mouse)
   }
 end
 
+--- Where the pointer is right now: the character under it, if it is on one, and
+--- what `getmousepos()` said. For an answer that comes late, which may only
+--- open while the pointer is still on the place it was asked about.
+---@return Hover.Pointer|nil at
+---@return table mouse
+function M.under()
+  local mouse = vim.fn.getmousepos()
+  return character_at(mouse), mouse
+end
+
 ---@internal
 --- The pointer has rested: show what is under it.
 local function rested()
