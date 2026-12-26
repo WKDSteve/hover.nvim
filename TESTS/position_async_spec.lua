@@ -640,6 +640,37 @@ describe("a position hover that is answered later", function()
     assert.is_false(hover.pinned())
   end)
 
+  it("keeps the reader inside the float across a step answered at once", function()
+    register("a", function()
+      return { lines = { "A" } }
+    end)
+    register("b", function()
+      return { lines = { "B" } }
+    end)
+    hover.show({ force = true })
+    assert.is_true(hover.focus())
+    assert.is_true(hover.next_position())
+    assert.equals("B", shown())
+    assert.is_true(float.is_focused())
+    -- the pin of the visit goes with it
+    assert.is_true(float.unfocus())
+    assert.is_false(hover.pinned())
+  end)
+
+  it("keeps the reader's own pin across a step answered at once", function()
+    register("a", function()
+      return { lines = { "A" } }
+    end)
+    register("b", function()
+      return { lines = { "B" } }
+    end)
+    hover.show({ force = true })
+    assert.is_true(hover.pin(true))
+    assert.is_true(hover.next_position())
+    assert.equals("B", shown())
+    assert.is_true(hover.pinned())
+  end)
+
   it("keeps a waved away position hover away for every round of the trigger", function()
     register("a", function()
       return { lines = { "A" } }

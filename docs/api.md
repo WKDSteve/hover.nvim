@@ -231,7 +231,8 @@ positions = {
   the mode is no longer `auto`.
 
 `<M-n>` / `:Hover next` waits the same way, keeping the answer on screen until the next one is
-there; if nobody answers after all, it stays.
+there; if nobody answers after all, it stays. A step keeps a pin the reader set, and a reader inside
+the float (`:Hover focus`) stays inside.
 
 **Compatibility.** An older hover.nvim passes no fourth argument, so `type(on_result) ==
 "function"` is all a contribution needs to check; `require("hover.registry").async_positions` is

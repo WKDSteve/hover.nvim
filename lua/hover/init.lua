@@ -2267,9 +2267,8 @@ function M.next_position()
     wait_for(asking, content, name, entry)
     return true
   end
-  keys.release()
-  _open = position_state(asking, name, entry, content)
-  present(content)
+  -- As a late answer goes up: a reader inside the float is taken out and back in, and their own pin stays.
+  put_position(asking, name, entry, content)
   return true
 end
 
