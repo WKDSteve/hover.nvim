@@ -362,6 +362,7 @@
 ---@field force boolean
 ---@field requested? boolean
 ---@field step? boolean # Asked by `hover.next_position`.
+---@field mouse? integer[] # For a step in a pointer hover: `{ screenrow, screencol }` when it was taken.
 ---@field ring? table # The entry a step goes on behind.
 ---@field behind? Hover.Open # What was on screen when a step was asked.
 ---@field frame? integer # The float on screen while it waits; gone means closed.

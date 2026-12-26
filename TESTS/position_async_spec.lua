@@ -477,6 +477,22 @@ describe("a position hover that is answered later", function()
     point(1, 1)
     point(1, 7)
     hover.next_position()
+    -- A hand that trembles within the word: the cell changes, the word does not.
+    mouse.mouse = { screenrow = 40, screencol = 9 }
+    answer(seen, 1, { lines = { "B" } })
+    assert.equals("B", shown())
+  end)
+
+  it("keeps a step for a pointer that has not stirred, though no character is under it", function()
+    register("a", function()
+      return { lines = { "A" } }
+    end)
+    local fn, seen = slow({ lines = false })
+    register("b", fn)
+    point(1, 7)
+    hover.next_position()
+    -- As where the pointer rested on the float before, and the next one is smaller.
+    mouse.at = nil
     answer(seen, 1, { lines = { "B" } })
     assert.equals("B", shown())
   end)

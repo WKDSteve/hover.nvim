@@ -1379,6 +1379,11 @@ local function still_there(asking)
   if float.contains(mouse.screenrow, mouse.screencol) then
     return true
   end
+  -- A step is taken from the hover: a pointer that has not stirred since has not left, also where the next
+  -- float is smaller than the one it rested on.
+  if asking.mouse and asking.mouse[1] == mouse.screenrow and asking.mouse[2] == mouse.screencol then
+    return true
+  end
   return at ~= nil
     and at.win == asking.win
     and place_of(at.win, at.buf, at.row, at.col, true) == asking.place
@@ -2155,6 +2160,10 @@ function M.next_position()
     behind = earlier and placeholder and earlier.behind or open,
     state = placeholder and open or nil,
   }
+  if open.pointer then
+    local _, mouse = require("hover.pointer").under()
+    asking.mouse = { mouse.screenrow, mouse.screencol }
+  end
 
   local content, name, entry = query(asking)
   if not content then
