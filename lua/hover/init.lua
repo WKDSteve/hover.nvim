@@ -1267,12 +1267,31 @@ local function quiet(at)
   end
 end
 
+---@internal
+--- Whether the reader has pinned what is on screen for `asking`: its placeholder, or the answer a step goes on from.
+--- A pinned question keeps running wherever the cursor and the pointer go.
+---@param asking Hover.Asking
+---@return boolean
+local function held(asking)
+  return _open ~= nil
+    and _open.pinned == true
+    and float.win() ~= nil
+    and (_open == asking.state or (asking.step and _open == asking.behind))
+end
+
+---@internal
+--- Whether the placeholder of a position question is what `_open` records.
+---@return boolean
+local function placeholder_up()
+  return _open ~= nil and _open.content ~= nil and _open.content.pending == true
+end
+
 --- The mouse pointer is on nothing: close the hover it opened, and no other.
 ---@return nil
 function M.unpoint()
   _waved = nil
-  -- What it asked about and has no answer to yet, too -- but not a step taken in a pinned hover.
-  if _asking and _asking.pointer and not (_asking.step and _open and _open.pinned) then
+  -- What it asked about and has no answer to yet, too -- but not what the reader has pinned or is inside of.
+  if _asking and _asking.pointer and not (held(_asking) or float.is_focused()) then
     stop_asking()
   end
   if _open and _open.pointer and not _open.pinned and not float.is_focused() then
@@ -1354,12 +1373,7 @@ local function still_there(asking)
     return false
   end
   -- Pinned by the reader: it stays while the cursor goes elsewhere.
-  if
-    _open
-    and _open.pinned
-    and float.win()
-    and (_open == asking.state or (asking.step and _open == asking.behind))
-  then
+  if held(asking) then
     return true
   end
   local mode = api.nvim_get_mode().mode:sub(1, 1)
@@ -1465,6 +1479,12 @@ end
 ---@param asking Hover.Asking
 local function no_answer(asking)
   if not asking.step then
+    -- A placeholder the reader holds does not close by itself, and nothing else is to come for it.
+    if placeholder_up() and (_open.pinned or float.is_focused()) then
+      require("hover.notify").info("no answer here")
+      M.hide()
+      return
+    end
     -- As where nothing answers at once.
     if asking.pointer then
       M.unpoint()
@@ -1529,8 +1549,8 @@ local function answered(asking, name, entry, result)
   end
   if not still_there(asking) then
     _asking = nil
-    -- A placeholder does not stay without an answer to come.
-    if asking.state and _open == asking.state and not _open.pinned then
+    -- A placeholder does not stay without an answer to come, pinned or not.
+    if placeholder_up() then
       M.hide()
     end
     return

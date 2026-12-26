@@ -221,6 +221,8 @@ positions = {
 - **`cancel`** — called at most once, and not after `on_result`: another request was made, the
   hover was hidden or waved away, its float was closed, or the pointer left. A cursor that moves on
   while nothing is on screen does not call it at once; the answer is then simply dropped.
+- A **pinned** placeholder (`:Hover pin`) keeps its question running wherever the cursor or the
+  pointer goes. If nobody answers after all, it closes and says `no answer here`.
 - A late answer is **shown only while the question still stands**: the same buffer in the same
   window, the line unchanged, and the cursor — for the `"mouse"` trigger the pointer, on the same
   word — still there.

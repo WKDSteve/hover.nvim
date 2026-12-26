@@ -1168,7 +1168,8 @@ contribution is asked. `quiet = true` shows nothing before the answer.
 `cancel` is called when nobody waits any more. There is no timeout. The answer
 is shown only while the question stands: same buffer and window, line
 unchanged, cursor (for the "mouse" trigger: the pointer) still there, no newer
-request, float not closed. Older versions pass no `on_result`;
+request, float not closed. A pinned placeholder keeps its question running and,
+if nobody answers, closes with "no answer here". Older versions pass no `on_result`;
 `require("hover.registry").async_positions` is true where it is passed.
 
 A plugin should call register() under its own name instead of using this
