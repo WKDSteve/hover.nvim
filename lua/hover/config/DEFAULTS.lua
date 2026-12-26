@@ -138,8 +138,9 @@ return {
   -- CursorMoved plus this plugin's own debounce: `delay_ms` then means what
   -- it says, and nothing fires while the cursor stands still.
   --
-  -- "mouse" additionally needs `:set mousemoveevent`, which is a global user
-  -- setting and is never set on the user's behalf.
+  -- "mouse" is about what the mouse pointer rests on; the cursor stays. It
+  -- needs `vim.o.mousemoveevent = true`, a global user setting that is never set
+  -- on the user's behalf.
   trigger = { "CursorHold" },
 
   ---@type integer Debounce before the float opens, in ms. Added to 'updatetime' under the "CursorHold" trigger; absolute under "cursor".

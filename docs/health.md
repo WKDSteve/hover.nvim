@@ -48,6 +48,11 @@ is the default:
   updated. `persist = false` also silences it, for anyone who wants a session-only plugin
   on purpose.
 
+One comes from the trigger:
+
+- **`trigger` has `"mouse"` while `'mousemoveevent'` is off, or `'mouse'` is off for Normal mode.** No pointer
+  move reaches Neovim, so nothing ever opens under the mouse. Add `vim.o.mousemoveevent = true` to your config.
+
 Two more come from the keys rather than from the switches:
 
 - **A resize wheel key bound while `'mouse'` is empty.** No wheel event reaches Neovim at

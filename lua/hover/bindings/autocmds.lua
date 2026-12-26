@@ -29,7 +29,7 @@ local autocmd = require("lib.nvim.bindings.autocmd")
 
 --- What `attach` installed for each buffer: its augroup, and the id of every
 --- autocmd made through the wrapper -- what `forget` needs to take it all back.
----@type table<integer, { group: integer, ids: integer[] }>
+---@type table<integer, { group: integer, ids: integer[], mouse?: boolean }>
 local installed = {}
 
 --- Buffers `attach` was asked for while nothing could answer in one, so a
@@ -202,16 +202,9 @@ function M.attach(bufnr)
     end
 
     if vim.tbl_contains(triggers, "mouse") then
-      -- Mouse hovering needs 'mousemoveevent'; it is a global user setting
-      -- and is deliberately NOT set here (see the README) -- without it this
-      -- autocmd simply never fires.
-      ids[#ids + 1] = autocmd.create("CursorMoved", function()
-        hover().trigger()
-      end, {
-        group = group,
-        buffer = bufnr,
-        desc = "[hover.nvim] show the target under the mouse (needs 'mousemoveevent')",
-      })
+      -- No autocmd: the pointer moves without the cursor. See `hover.pointer`.
+      installed[bufnr].mouse = true
+      require("hover.pointer").watch()
     end
   end
 
@@ -253,6 +246,8 @@ function M.enable()
     return
   end
 
+  -- The trigger list may have changed: a buffer attached below asks for the pointer anew.
+  require("hover.pointer").stop()
   local group = autocmd.group("HoverEnable", true)
   autocmd.create("FileType", function(ev)
     M.attach(ev.buf)
@@ -267,6 +262,13 @@ function M.enable()
       pcall(M.attach, buf)
     end
   end
+end
+
+--- Whether the pointer resting over `bufnr` asks for a hover.
+---@param bufnr integer
+---@return boolean
+function M.watches_pointer(bufnr)
+  return installed[bufnr] ~= nil and installed[bufnr].mouse == true
 end
 
 --- Ask again for the buffers that were declined because nothing could answer
@@ -291,6 +293,7 @@ end
 ---@return nil
 function M.detach_all()
   pcall(autocmd.group, "HoverEnable", true)
+  require("hover.pointer").stop()
   declined = {}
   local tracked = vim.tbl_keys(installed)
   for _, buf in ipairs(tracked) do

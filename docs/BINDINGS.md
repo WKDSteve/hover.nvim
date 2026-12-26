@@ -284,7 +284,7 @@ every `enable()` — which is what makes `enable()` idempotent. So is
 | --- | --- | --- | --- |
 | `HoverEnable` | `FileType` | pattern from `filetypes` (default `*`) | attach the hover to this buffer |
 | `HoverBuf<n>` | `CursorHold` | one buffer | trigger, under the default trigger |
-| `HoverBuf<n>` | `CursorMoved` | one buffer | trigger, under `trigger = { "cursor" }` or `{ "mouse" }` |
+| `HoverBuf<n>` | `CursorMoved` | one buffer | trigger, under `trigger = { "cursor" }` |
 | `HoverBuf<n>` | `BufLeave`, `InsertEnter` | one buffer | `hide_unless_pinned()` — leaving the buffer and entering insert are exactly the moments something was pinned *for* |
 | `HoverBuf<n>` | `BufWipeout` | one buffer | take back everything this buffer's group installed: the autocmds, their records in `lib.nvim`'s autocmd registry, and the group itself. A wiped buffer drops its buffer-local autocmds, but the group name carries the buffer number, which is never asked for twice, so nothing else would ever drop the records or the empty group. `detach_all()` does the same for every attached buffer |
 | `HoverDismiss` | `CursorMoved`, `CursorMovedI`, `InsertEnter`, `BufLeave`, `WinScrolled` | global | close the float that is open. `CursorMoved` alone would not do: leaving insert or switching windows must clear it too, or a stale float outlives what it described. A `CursorMoved` or `WinScrolled` that reports a move from before the float (Neovim reports it on the next pass of its main loop) does not count |
@@ -294,6 +294,10 @@ every `enable()` — which is what makes `enable()` idempotent. So is
 | `HoverPersist` | `VimLeavePre` | global, once per session | write `mode`, `auto_hover` and every switch to disk, when `persist` is on |
 | `HoverPlayback` | `VimLeavePre` | global, once per session | stop the audio-only mpv an **inline** played video hover started — a float torn down by `:qa` never runs its own `on_close`. A `"window"` playback's mpv is not this: `media.core.player` keeps its own `VimLeavePre` backstop for that, inside media.nvim. Without mpv at all, `<CR>` hands the file to the system's own player (`preview.external`) instead, and there is no backstop for that one anywhere — nothing here ever held a process to stop, on `:qa` or otherwise, so there is nothing a `VimLeavePre` could reach for either |
 | `hover_status_dwell` | `CursorMoved`, `CursorMovedI`, `BufLeave`, `WinClosed` | the `:Hover dashboard` board's buffer | restart the countdown of the explanation tooltip on a row; drop it when the board is left |
+
+`trigger = { "mouse" }` has no autocmd and maps no key: one `vim.on_key` listener (namespace `hover.pointer`)
+reads the `<MouseMove>` events `'mousemoveevent'` produces. It is registered only while the mouse trigger is
+configured and the hover is on in `auto` mode.
 
 Three rules decide whether a per-buffer group is created at all:
 

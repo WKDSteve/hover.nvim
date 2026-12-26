@@ -26,7 +26,7 @@
 ---@alias Hover.Trigger
 ---| '"CursorHold"' # Follows 'updatetime', then `delay_ms` on top of it.
 ---| '"cursor"'     # CursorMoved plus this plugin's own debounce: `delay_ms` is then absolute, and nothing fires while the cursor stands still.
----| '"mouse"'      # Needs `:set mousemoveevent`; never set on the user's behalf.
+---| '"mouse"'      # The mouse pointer. Needs `'mouse'` and `'mousemoveevent'`; neither is set on the user's behalf.
 
 ---@class Hover.Config
 ---@field mode? Hover.Mode # Default "auto".
@@ -290,11 +290,23 @@
 --- a target hover carries one and can be re-rendered at another offset or
 --- page, a position hover carries `position` instead and cannot -- its
 --- content was produced once, by the plugin that answered.
+--- The character the mouse pointer rests on (`hover.pointer`).
+---@class Hover.Pointer
+---@field win integer
+---@field buf integer
+---@field row integer # 1-based
+---@field col integer # 0-based byte
+---@field screenrow integer
+---@field screencol integer
+
 ---@class Hover.Open
 ---@field target? Hover.Target # Absent for a position preview.
 ---@field origin? string # `identity(target)` as first resolved, before any directory navigation rewrote `target`. What the trigger's own re-fire compares against, so pressing a directory hover's nav keys and then pausing does not reset it back to the root -- see `M.show()`.
 ---@field position? string # Dismissal identity of a position preview. Absent for a target.
 ---@field bufnr integer
+---@field pointer? boolean # Opened by the mouse pointer (the "mouse" trigger), not by the cursor.
+---@field anchor? integer[] # `{ screenrow, screencol }` of the pointer: the float sits there, not at the cursor.
+---@field lines? string[] # What a position preview answered, to see whether the pointer got the same again.
 ---@field row? integer # Cursor row a position preview answered for.
 ---@field col? integer # Cursor column a position preview answered for, so `hover.next_position` can ask the same place again.
 ---@field position_nth? integer # Which answer for that place is on screen: 1-based, counting only contributions that answered.

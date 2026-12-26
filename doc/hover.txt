@@ -342,9 +342,9 @@ argument that doubles the scroll pairs does not apply here.
 The wheel obeys a different rule. `<M-ScrollWheelUp>` / `<M-ScrollWheelDown>`
 resize only while the POINTER is over the float, its border ring included -- a
 wheel acts on what it is aimed at, where `+` acts on the one float there is.
-The ring counts as inside on purpose: the float sits one row below the cursor,
-so its top border is on the cursor's own row, which is where the pointer
-often already is after a click.
+The ring counts as inside on purpose: the float sits one row below the cursor
+or the pointer, so its top border is the first row a pointer reaches that
+slides down off the target.
 
 Alt rather than Ctrl: `<C-ScrollWheel>` is the terminal emulator's own zoom
 nearly everywhere. The wheel also needs 'mouse' to include the mode -- with it
@@ -831,10 +831,21 @@ worth asserting.
 <
 `trigger`: "CursorHold" follows 'updatetime' and adds `delay_ms` on top.
 "cursor" is CursorMoved plus this plugin's own debounce, so `delay_ms` is
-absolute and nothing fires while the cursor stands still. "mouse" is meant
-for mouse hovering, but at present behaves like "cursor": it follows the
-cursor, the pointer's position is not read, so 'mousemoveevent' changes
-nothing.
+absolute and nothing fires while the cursor stands still.
+
+"mouse" shows what the mouse pointer rests on for `delay_ms`, next to the
+pointer, without moving the text cursor. It needs this line in your config --
+without it Neovim reports no pointer moves and nothing happens: >lua
+    vim.o.mousemoveevent = true
+<
+hover.nvim neither sets nor restores that global option; 'mouse' must be on for
+Normal mode too, and |:checkhealth| hover warns when either is off. No
+`<MouseMove>` mapping is made or replaced. The pointer closes only a hover it
+opened, and leaves a pinned, focused or `:Hover show` hover alone. It loads
+nothing that resting the cursor would not load. Limits: gopath.nvim reads at
+the cursor only, so shortened paths and 'path' names are not found under the
+pointer; and Neovim reports the pointer as if concealed text ('conceallevel')
+were visible, so text behind a hidden link address can count as the link.
 
 The pre-1.0 spelling of three options is still accepted and normalized:
 `enabled = false` reads as `mode = "off"`, `bare_paths` as `paths.enabled`,

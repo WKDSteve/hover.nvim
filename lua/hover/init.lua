@@ -65,6 +65,8 @@ local _debounced_delay = nil
 local _open = nil
 ---@type string|nil Identity of a target dismissed by `M.dismiss`, until the cursor leaves it.
 local _suppressed = nil
+---@type string|nil The same for the mouse pointer, which leaves it on its own.
+local _waved = nil
 
 ---@type fun()|nil Ends the process behind the preview being made, where the previewer offers that.
 local _cancel = nil
@@ -187,7 +189,7 @@ local function box()
   -- builds and scrolls by this height, so a page taller than its window lost
   -- its last lines on every page. Zen is centred and keeps the full height.
   if not (_open and _open.zen) then
-    height = float.fit_height(height, c.border)
+    height = float.fit_height(height, c.border, _open and _open.anchor)
   end
   return width, height
 end
@@ -241,9 +243,14 @@ function M.setup(opts, layer)
     -- that plugin's state.
     local settings = vim.tbl_extend("force", {}, opts)
     settings.contribute = nil
-    return config.setup(settings, layer)
+    opts = settings
   end
-  return config.setup(opts, layer)
+  local result = config.setup(opts, layer)
+  -- A second `setup()` may drop the "mouse" trigger or change the delay.
+  if package.loaded["hover.pointer"] then
+    require("hover.pointer").sync()
+  end
+  return result
 end
 
 ---@internal
@@ -341,7 +348,7 @@ end
 --- was configured on, because a keypress is not consent to disclose the link
 --- to its host.
 ---@param bufnr? integer
----@param opts? { force?: boolean }
+---@param opts? { force?: boolean, at?: integer[] } `at`: `{ row, col }` to read instead of the cursor
 ---@return Hover.Source|nil
 function M.target_under_cursor(bufnr, opts)
   opts = opts or {}
@@ -357,7 +364,7 @@ function M.target_under_cursor(bufnr, opts)
     return nil
   end
 
-  local pos = api.nvim_win_get_cursor(win)
+  local pos = opts.at or api.nvim_win_get_cursor(win)
   local row, col = pos[1], pos[2]
   local line = api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1]
   if not line then
@@ -380,7 +387,7 @@ function M.target_under_cursor(bufnr, opts)
     end
     -- No plugin claimed it: the built-in markdown link reading, so the text
     -- of a link is a target without markdown.nvim too. See `hover.md_link`.
-    local link = require("hover.md_link").under_cursor(bufnr)
+    local link = require("hover.md_link").under_cursor(bufnr, opts.at)
     if link then
       return link
     end
@@ -405,7 +412,7 @@ function M.target_under_cursor(bufnr, opts)
   local web = force or config.web_enabled()
   local pins = require("hover.pins")
   if web or pins.any() then
-    local url = require("hover.bare_url").under_cursor(bufnr)
+    local url = require("hover.bare_url").under_cursor(bufnr, opts.at)
     if url and (web or pins.covers(url.target)) then
       return url
     end
@@ -414,7 +421,7 @@ function M.target_under_cursor(bufnr, opts)
   -- A commit id somebody asks about. The automatic trigger reads one too, but
   -- after the paths, below: a file spelled like an id is that file.
   if force then
-    local git = require("hover.bare_git").under_cursor(bufnr, { force = true })
+    local git = require("hover.bare_git").under_cursor(bufnr, { force = true, at = opts.at })
     if git then
       return git
     end
@@ -435,12 +442,13 @@ function M.target_under_cursor(bufnr, opts)
         -- Forced, the resolver runs its full pipeline: the cost is the point of
         -- asking. See `bare_path.gopath_can_help`.
         force = force,
+        at = opts.at,
       })
     or nil
   if path or force or not config.git_auto() then
     return path
   end
-  return require("hover.bare_git").under_cursor(bufnr)
+  return require("hover.bare_git").under_cursor(bufnr, { at = opts.at })
 end
 
 --- Backwards-compatible alias. The framework predates having sources other
@@ -1055,6 +1063,7 @@ local function present(content)
     -- A full-screen float annotates no particular line, so it stops being
     -- anchored to one. See `hover.float`.
     center = (_open and _open.zen) == true,
+    anchor = _open and _open.anchor,
     border = c.border,
     -- The float dismisses itself on the next cursor move, through an autocmd
     -- this module never hears about. Without a hook there, the keys it
@@ -1230,8 +1239,31 @@ local function classify_target(raw, source, found, bufnr)
   return target
 end
 
+---@internal
+--- Nothing to show where the reader asks. The pointer only takes away what it opened itself.
+---@param at Hover.Pointer|nil
+local function quiet(at)
+  if at then
+    M.unpoint()
+  else
+    M.hide()
+    -- The cursor is on nothing at all, so it has left whatever was
+    -- dismissed: going back to that target should show it again.
+    _suppressed = nil
+  end
+end
+
+--- The mouse pointer is on nothing: close the hover it opened, and no other.
+---@return nil
+function M.unpoint()
+  _waved = nil
+  if _open and _open.pointer and not _open.pinned and not float.is_focused() then
+    M.hide()
+  end
+end
+
 --- Show the hover for the target under the cursor. No-op when there is none.
----@param opts? { force?: boolean } `force` ignores every volume switch.
+---@param opts? { force?: boolean, pointer?: Hover.Pointer } `force` ignores every volume switch; `pointer` asks about the character under the mouse instead.
 ---@return boolean shown
 function M.show(opts)
   opts = opts or {}
@@ -1253,14 +1285,35 @@ function M.show(opts)
     return false
   end
 
-  local bufnr = api.nvim_get_current_buf()
-  local found = M.target_under_cursor(bufnr, { force = opts.force })
+  local at = opts.pointer
+  if at then
+    -- A hover somebody asked for, or is inside of, is not the pointer's to replace.
+    if float.is_focused() or (_open and _open.requested and not gone(_generation)) then
+      return false
+    end
+  elseif not opts.force and _open and _open.pointer and not gone(_generation) then
+    -- And the trigger leaves the pointer's hover alone while the cursor has not moved: a moving
+    -- mouse alone brings CursorHold round again.
+    return false
+  end
+
+  local bufnr = at and at.buf or api.nvim_get_current_buf()
+  local found
+  if at then
+    -- In the pointer's window, for what reads the current one (its directory, its filetype).
+    found = api.nvim_win_call(at.win, function()
+      return M.target_under_cursor(bufnr, { at = { at.row, at.col } })
+    end)
+  else
+    found = M.target_under_cursor(bufnr, { force = opts.force })
+  end
   if not found then
     -- A position hover that was asked for stays while the cursor does: the trigger comes again after any
     -- key, and would close it (positions do not open by themselves by default) or go back to the first
     -- answer. The same rule as for a target, below.
     if
-      _open
+      not at
+      and _open
       and _open.position
       and _open.requested
       and not opts.force
@@ -1283,10 +1336,7 @@ function M.show(opts)
     -- the generation. Without the bump, a PDF still rasterizing for the
     -- target just left would land afterwards, match the unchanged generation
     -- and open a float over a line the reader has moved past.
-    M.hide()
-    -- The cursor is on nothing at all, so it has left whatever was
-    -- dismissed: going back to that target should show it again.
-    _suppressed = nil
+    quiet(at)
     return false
   end
 
@@ -1311,6 +1361,17 @@ function M.show(opts)
         base
       )
     )
+  end
+
+  -- Still pointing at what is on screen: nothing to rebuild.
+  if
+    at
+    and _open
+    and float.win()
+    and _open.origin == identity(target)
+    and (not _open.pointer or _open.line == found.line)
+  then
+    return true
   end
 
   -- **An explicitly requested hover must not be reset by its own trigger.**
@@ -1368,8 +1429,7 @@ function M.show(opts)
   -- in a markdown buffer, `bare_url` finds a URL in anything else -- and one
   -- switch has to answer for both.
   if target.type == "url" and not opts.force and not config.web_enabled() then
-    M.hide()
-    _suppressed = nil
+    quiet(at)
     return false
   end
 
@@ -1378,8 +1438,7 @@ function M.show(opts)
   -- reaches here). Applied at the gate rather than by skipping the pin, so a
   -- float opened on request keeps one identity across its own re-trigger.
   if target.pinned and not opts.force and not config.links_enabled() then
-    M.hide()
-    _suppressed = nil
+    quiet(at)
     return false
   end
 
@@ -1393,12 +1452,13 @@ function M.show(opts)
   -- was something here. A reader expecting this to make the plugin cheaper is
   -- getting quiet instead, which is what they asked for.
   if not opts.force and not config.auto_hover_for(gate_type(target)) then
-    M.hide()
-    _suppressed = nil
+    quiet(at)
     return false
   end
 
-  if _suppressed then
+  if at and _waved == identity(target) then
+    return false
+  elseif not at and _suppressed then
     if opts.force or _suppressed ~= identity(target) then
       -- Either the cursor reached a different target, or a caller asked for
       -- this one outright. Both end the dismissal.
@@ -1470,8 +1530,10 @@ function M.show(opts)
     -- was resting in when this hover was triggered, but reaching for
     -- `nvim_get_current_win()` again at open-time would be reading the same
     -- answer through one more layer of "probably".
-    win = api.nvim_get_current_win(),
+    win = at and at.win or api.nvim_get_current_win(),
     at = where(),
+    pointer = at and true or nil,
+    anchor = at and { at.screenrow, at.screencol } or nil,
     offset = 0,
     page = 1,
     requested = opts.force == true or nil,
@@ -1549,7 +1611,7 @@ end
 --- row: waving away a deprecation note keeps it away while the cursor stays
 --- on that line, and moving to another line brings it back.
 ---@param bufnr integer
----@param opts { force?: boolean }
+---@param opts { force?: boolean, pointer?: Hover.Pointer }
 ---@return boolean shown
 function M.show_position(bufnr, opts)
   -- `has_positions` answers about the *automatic* trigger: it deliberately
@@ -1573,21 +1635,38 @@ function M.show_position(bufnr, opts)
     return false
   end
 
-  local win = api.nvim_get_current_win()
+  local at = opts.pointer
+  local win = at and at.win or api.nvim_get_current_win()
   if api.nvim_win_get_buf(win) ~= bufnr then
     return false
   end
-  local pos = api.nvim_win_get_cursor(win)
+  local pos = at and { at.row, at.col } or api.nvim_win_get_cursor(win)
   local row, col = pos[1], pos[2]
 
-  local content, name =
-    require("hover.registry").position_at(bufnr, row, col, { force = opts.force })
+  local content, name
+  api.nvim_win_call(win, function()
+    content, name = require("hover.registry").position_at(bufnr, row, col, { force = opts.force })
+  end)
   if not content then
     return false
   end
 
   local id = table.concat({ "position", name or "?", bufnr, row }, "|")
-  if _suppressed then
+  if at then
+    if _waved == id then
+      return false
+    end
+    -- The same answer is on screen: no reopening while the pointer crosses the line.
+    if
+      _open
+      and _open.position == id
+      and float.win()
+      and vim.deep_equal(_open.lines, content.lines)
+    then
+      _open.col = col
+      return true
+    end
+  elseif _suppressed then
     if opts.force or _suppressed ~= id then
       _suppressed = nil
     else
@@ -1608,6 +1687,9 @@ function M.show_position(bufnr, opts)
     col = col,
     position_nth = 1,
     requested = opts.force == true or nil,
+    pointer = at and true or nil,
+    anchor = at and { at.screenrow, at.screencol } or nil,
+    lines = content.lines,
   }
   present(content)
   return true
@@ -1675,6 +1757,8 @@ function M.next_position()
     position_nth = nth,
     -- stepping is a request, also in a hover that opened by itself
     requested = true,
+    pointer = _open.pointer,
+    anchor = _open.anchor,
   }
   present(content)
   return true
@@ -2471,6 +2555,7 @@ function M.resize(delta)
       -- What `present` passes too: next to the cursor a text float is also
       -- cut to the rows beside the cursor line, and that cut is a refusal.
       center = (_open and _open.zen) == true,
+      anchor = _open and _open.anchor,
       border = config.get().border,
     })
     if w == before_w and h == before_h then
@@ -3047,11 +3132,12 @@ function M.dismiss()
   -- A position preview carries its own identity, already built by
   -- `show_position`; a target's is derived from the target.
   if _open.position then
-    _suppressed = _open.position
+    _suppressed, _waved = _open.position, _open.position
     M.hide()
     return true
   end
   _suppressed = identity(_open.target)
+  _waved = _suppressed
   M.hide()
   return true
 end
