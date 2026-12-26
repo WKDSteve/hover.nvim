@@ -1256,14 +1256,21 @@ end
 ---@internal
 --- Nothing to show where the reader asks. The pointer only takes away what it opened itself.
 ---@param at Hover.Pointer|nil
-local function quiet(at)
+---@param waved? boolean there is something here, and the reader waved it away: that dismissal stays
+local function quiet(at, waved)
   if at then
+    local kept = _waved
     M.unpoint()
+    if waved then
+      _waved = kept
+    end
   else
     M.hide()
     -- The cursor is on nothing at all, so it has left whatever was
     -- dismissed: going back to that target should show it again.
-    _suppressed = nil
+    if not waved then
+      _suppressed = nil
+    end
   end
 end
 
@@ -1729,7 +1736,8 @@ function M.show(opts)
     -- about where it *is* -- a deprecated call on this line, how often this
     -- token occurs in the buffer. Asked here rather than earlier because a
     -- target is the more specific reading of the same place.
-    if M.show_position(bufnr, opts) then
+    local shown, waved = M.show_position(bufnr, opts)
+    if shown then
       return true
     end
     -- The most common exit by far, since moving the cursor off a target
@@ -1738,7 +1746,7 @@ function M.show(opts)
     -- the generation. Without the bump, a PDF still rasterizing for the
     -- target just left would land afterwards, match the unchanged generation
     -- and open a float over a line the reader has moved past.
-    quiet(at)
+    quiet(at, waved)
     return false
   end
 
@@ -2023,6 +2031,7 @@ end
 ---@param bufnr integer
 ---@param opts { force?: boolean, pointer?: Hover.Pointer }
 ---@return boolean shown `true` also while the answer is still out
+---@return boolean|nil waved nothing is shown because the reader waved this answer away
 function M.show_position(bufnr, opts)
   -- `0` means the current buffer; a late answer is checked against the handle.
   if bufnr == 0 then
@@ -2088,7 +2097,7 @@ function M.show_position(bufnr, opts)
   if content.pending and entry then
     if (at and _waved == id) or (not at and not opts.force and _suppressed == id) then
       content.cancel()
-      return false
+      return false, true
     end
     -- The cursor has left whatever was dismissed, as with an answer given at once.
     if not at then
@@ -2109,7 +2118,7 @@ function M.show_position(bufnr, opts)
 
   if at then
     if _waved == id then
-      return false
+      return false, true
     end
     -- The same answer is on screen: no reopening while the pointer crosses the line.
     if
@@ -2127,7 +2136,7 @@ function M.show_position(bufnr, opts)
     if opts.force or _suppressed ~= id then
       _suppressed = nil
     else
-      return false
+      return false, true
     end
   end
 
