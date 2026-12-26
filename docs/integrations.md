@@ -93,6 +93,8 @@ including `on_request` for an answer that costs a process start.
 | [images.nvim](https://github.com/WKDSteve/images.nvim) | named | drawing the picture into the float (OSC 1337) | an image target shows format, dimensions and size as text |
 | [pdfport.nvim](https://github.com/WKDSteve/pdfport.nvim) | named | rasterizing a PDF page to PNG, and a *window* of one at a higher DPI for the zoom; converting an office document to a PDF (opt-in) | a PDF shows its size and why it could not be rendered; a `.docx` shows what it is and how big; `:Hover zoom` says a page cannot be magnified |
 | [media.nvim](https://github.com/WKDSteve/media.nvim) | named | lifting a still (or a played run, or sound for it) out of a video with ffmpeg/mpv, and describing the file with ffprobe | a `.mp4` shows what it is and how big, and says which half is missing |
+| [filetree.nvim](https://github.com/WKDSteve/filetree.nvim) | named | drawing the listing of a directory hover, once filetree.nvim is loaded ([DIRECTORY.md](FEATURES/DIRECTORY.md)) | the plain listing of hover.nvim |
+| [tasks.nvim](https://github.com/WKDSteve/tasks.nvim) | named | a *position* preview over a task id or `[[group/<name>]]`: title, status and file. hover.nvim registers it itself; it opens on `:Hover show`, or by itself with `position` in `auto_hover` | a task id has no hover of its own |
 | [reposcope.nvim](https://github.com/WKDSteve/reposcope.nvim) | registry | `owner/repo` under the cursor, as the path of its cached README | no repository hover |
 | [migrate.nvim](https://github.com/WKDSteve/migrate.nvim) | registry | a *position* preview: this line uses a deprecated API, and what replaces it | no deprecation notice in the float |
 | [docmap.nvim](https://github.com/WKDSteve/docmap.nvim) | registry | a *position* preview: what the dotted module under the cursor is, out of the generated map | no module summary |
@@ -475,5 +477,5 @@ one is contained: a registry source that throws is skipped, and the next
 source still runs.
 
 Installing hover.nvim and lib.nvim alone gives you a working hover. Installing
-one of the four upgrades exactly one row from a description into the thing
+any of the optional ones upgrades its own row from a description into the thing
 itself.

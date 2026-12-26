@@ -64,7 +64,8 @@ to `:Hover show` (see [what opens by itself](docs/configuration.md#what-opens-by
 > [lib.nvim](https://github.com/WKDSteve/lib.nvim) is the one **hard** dependency.
 
 > **tasks.nvim** (optional): on a task id (`<area>/<slug>`) or a group symbol (`[[group/<name>]]`) the hover shows
-> title, status and file of every place it names, the same ones a jump goes to. Without tasks.nvim nothing is added; it is
+> title, status and file of every place it names, the same ones a jump goes to. It is a position preview, so it opens on
+> `:Hover show`, or by itself once `position` is in `auto_hover`. Without tasks.nvim nothing is added; it is
 > not a dependency in the plugin spec.
 
 ---
