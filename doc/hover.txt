@@ -22,7 +22,9 @@ CONTENTS                                                       *hover-contents*
 Rest the cursor on something that points at a file -- a markdown link, or a
 path written as plain text -- and a small float shows what it points at: a
 file's first lines, a directory's entries, a picture, a PDF page, a markdown
-section, a URL taken apart -- or, when the target does not exist, that.
+section, a URL taken apart -- or, when the target does not exist, that. By
+default only pictures, PDF pages and commit ids open by themselves; every
+other target answers to `:Hover show` (see |hover-auto-hover|).
 
 A file whose bytes are not text (a .docx, an archive, an executable) gets a
 badge naming the format rather than a float full of its bytes.
@@ -42,7 +44,7 @@ WKDSteve/lib.nvim is a HARD dependency -- required with no fallback. The
 debounce, the notifier, the LRU cache, the autocmd helpers and the `:Hover`
 command composer all come from it.
 
-Four optional contributors, none required. What each one adds (+), and what
+Optional contributors, none required. What each one adds (+), and what
 the hover falls back to without it (-): >
 
   markdown.nvim  + link and <figure> scanning; #heading section previews
@@ -97,7 +99,8 @@ A float that opens unasked is welcome only when both hold:
      be read off the link text. A URL's host and path can -- they ARE the link
      text.
 
-Cost breaks the tie. That yields these defaults:
+Cost breaks the tie. That yields these defaults for what counts as a target
+(what opens unasked is a second gate, |hover-auto-hover|):
 
   ON    link to a local file, image or PDF; a bare path that resolves;
         directory listings; pictures drawn into the float
@@ -181,12 +184,14 @@ toggles. >
 
   :Hover show                            one hover, here, now -- ignores
                                          every volume switch
-  :Hover open                            hand what the float is showing
-                                         to whatever opens it outside
-                                         Neovim -- a media file to
-                                         media.nvim's configured player,
-                                         anything else to the system
-                                         default app, as a double-click
+  :Hover open                            open what the float shows: a
+                                         commit of the repository, or the
+                                         selected directory entry, inside
+                                         Neovim; else outside it -- media
+                                         to media.nvim's configured
+                                         player, a path to the system
+                                         default app, an address to the
+                                         browser
   :Hover copy                            copy what the float shows: its
                                          lines into the registers, or the
                                          picture on screen as a file, its
@@ -339,7 +344,7 @@ resize only while the POINTER is over the float, its border ring included -- a
 wheel acts on what it is aimed at, where `+` acts on the one float there is.
 The ring counts as inside on purpose: the float sits one row below the cursor,
 so its top border is on the cursor's own row, which is where the pointer
-already is under `trigger = { "mouse" }`.
+often already is after a click.
 
 Alt rather than Ctrl: `<C-ScrollWheel>` is the terminal emulator's own zoom
 nearly everywhere. The wheel also needs 'mouse' to include the mode -- with it
@@ -448,8 +453,8 @@ configuration.
 There is no switch: a pin reads a file and nothing leaves the machine, so it
 works with `links.web` off. A pin whose file is gone says "pinned file not
 found" (announced where the file would have opened by itself, so for a PDF or
-image) rather than falling back to the page it replaces, and `<CR>` still
-opens the real URL. `:checkhealth hover` lists pins whose file does not exist.
+image) rather than falling back to the page it replaces, and `gf`
+(`:Hover open`) still opens the real URL. `:checkhealth hover` lists pins whose file does not exist.
 
                                                               *hover-linkcache*
 A FETCHED PAGE CAN OUTLIVE THE SESSION, for the links you name. Without it,
@@ -765,7 +770,9 @@ worth asserting.
     git = { auto = true },
     positions = true,
     -- `cache_days` is how long a converted PDF may sit in the cache before
-    -- the next session sweeps it; 0 keeps nothing between sessions.
+    -- it is swept (before the first conversion of a session); 0 turns the
+    -- sweep off, so converted files stay until deleted by hand. Same for
+    -- the `cache_days` of `links.shot`.
     office = { convert = false, timeout_ms = 60000, cache_days = 7 },
     -- `at` and `step` take seconds, a percentage of the running time, or
     -- an ffmpeg timestamp. Percentages mean ten presses of the paging key
@@ -823,8 +830,10 @@ worth asserting.
 <
 `trigger`: "CursorHold" follows 'updatetime' and adds `delay_ms` on top.
 "cursor" is CursorMoved plus this plugin's own debounce, so `delay_ms` is
-absolute and nothing fires while the cursor stands still. "mouse" also needs
-`:set mousemoveevent`, which is never set for you.
+absolute and nothing fires while the cursor stands still. "mouse" is meant
+for mouse hovering, but at present behaves like "cursor": it follows the
+cursor, the pointer's position is not read, so 'mousemoveevent' changes
+nothing.
 
 The pre-1.0 spelling of three options is still accepted and normalized:
 `enabled = false` reads as `mode = "off"`, `bare_paths` as `paths.enabled`,
@@ -1041,12 +1050,10 @@ each cell is divided -- 2x3 sub-pixels by default (sextants), against the 1x2
 of a half block. `:checkhealth images` prints a row of each geometry.
 
 Sound joins by itself when the file has an audio track and mpv is on PATH. The
-picture then follows mpv's clock rather than counting its own frames, so it
-cannot drift -- but it does not wait for it either: the frame to draw comes
-from a local clock that mpv corrects four times a second. Asking once per frame
-made the IPC round trip a ceiling on the frame rate (300 ms of latency gave
-3 fps), which is fixed. Without mpv, or with `video.sound = false`, the run plays exactly as it
-does otherwise, silently.
+frame to draw comes from a local clock that mpv corrects four times a second,
+so the picture does not drift from the sound, and a slow answer never holds up
+a frame. Without mpv, or with `video.sound = false`, the run plays exactly as
+it does otherwise, silently.
 
 Playback decodes two seconds at a time and asks for the next window a second
 before it needs it, so a film plays on instead of stopping at the end of the
