@@ -284,12 +284,6 @@
 ---@field buf? integer # The buffer whose own (buffer-local) mapping of `lhs` was covered for the float's lifetime.
 ---@field buf_saved? table # `maparg(..., true)` dict of that buffer-local mapping, restored on unbind.
 
---- What the currently open hover is showing, so it can be re-rendered at a
---- different position without re-resolving the cursor. Cleared on close.
---- What the open float is showing. Two shapes, told apart by `target`:
---- a target hover carries one and can be re-rendered at another offset or
---- page, a position hover carries `position` instead and cannot -- its
---- content was produced once, by the plugin that answered.
 --- The character the mouse pointer rests on (`hover.pointer`).
 ---@class Hover.Pointer
 ---@field win integer
@@ -299,6 +293,12 @@
 ---@field screenrow integer
 ---@field screencol integer
 
+--- What the currently open hover is showing, so it can be re-rendered at a
+--- different position without re-resolving the cursor. Cleared on close.
+--- What the open float is showing. Two shapes, told apart by `target`:
+--- a target hover carries one and can be re-rendered at another offset or
+--- page, a position hover carries `position` instead and cannot -- its
+--- content was produced once, by the plugin that answered.
 ---@class Hover.Open
 ---@field target? Hover.Target # Absent for a position preview.
 ---@field origin? string # `identity(target)` as first resolved, before any directory navigation rewrote `target`. What the trigger's own re-fire compares against, so pressing a directory hover's nav keys and then pausing does not reset it back to the root -- see `M.show()`.
