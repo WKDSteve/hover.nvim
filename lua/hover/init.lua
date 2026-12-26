@@ -1440,22 +1440,40 @@ local function position_state(asking, name, entry, content)
 end
 
 ---@internal
+--- Run `render`, which puts other content in the place of what is on screen. A render closes the float, so a reader
+--- who is inside it (`M.focus`) is taken out first -- that ends the visit and takes back the pin it took -- and back
+--- in afterwards.
+---@param render fun()
+local function render_in_place(render)
+  local inside = float.is_focused()
+  if inside then
+    float.unfocus()
+  end
+  render()
+  if inside then
+    M.focus()
+  end
+end
+
+---@internal
 --- Put an answer to `asking`, or its placeholder, on screen.
 ---@param asking Hover.Asking
 ---@param name string|nil
 ---@param entry table|nil
 ---@param content Hover.Content
 local function put_position(asking, name, entry, content)
-  -- A pin on what this one replaces for the same question is the reader's, and stays.
-  local pinned = _open ~= nil
-    and _open.pinned == true
-    and (_open == asking.state or (asking.step and _open == asking.behind))
-  local state = position_state(asking, name, entry, content)
-  state.pinned = pinned or nil
-  keys.release()
-  _open, asking.state = state, state
-  present(content)
-  asking.frame = float.win()
+  render_in_place(function()
+    -- A pin on what this one replaces for the same question is the reader's, and stays.
+    local pinned = _open ~= nil
+      and _open.pinned == true
+      and (_open == asking.state or (asking.step and _open == asking.behind))
+    local state = position_state(asking, name, entry, content)
+    state.pinned = pinned or nil
+    keys.release()
+    _open, asking.state = state, state
+    present(content)
+    asking.frame = float.win()
+  end)
 end
 
 ---@internal
@@ -1499,11 +1517,13 @@ local function no_answer(asking)
     -- Only a placeholder was there, and its question ended with the step.
     M.hide()
   elseif _open ~= back then
-    keys.release()
-    -- A pin taken on the placeholder holds for what comes back.
-    back.pinned = _open and _open.pinned or nil
-    _open = back
-    present(back.content)
+    render_in_place(function()
+      keys.release()
+      -- A pin taken on the placeholder holds for what comes back.
+      back.pinned = _open and _open.pinned or nil
+      _open = back
+      present(back.content)
+    end)
   end
 end
 
