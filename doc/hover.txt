@@ -453,8 +453,9 @@ configuration.
 There is no switch: a pin reads a file and nothing leaves the machine, so it
 works with `links.web` off. A pin whose file is gone says "pinned file not
 found" (announced where the file would have opened by itself, so for a PDF or
-image) rather than falling back to the page it replaces, and `gf`
-(`:Hover open`) still opens the real URL. `:checkhealth hover` lists pins whose file does not exist.
+image) rather than falling back to the page it replaces, and `gf` (`:Hover
+open`) still opens the real URL. `:checkhealth hover` lists pins whose file
+does not exist.
 
                                                               *hover-linkcache*
 A FETCHED PAGE CAN OUTLIVE THE SESSION, for the links you name. Without it,
