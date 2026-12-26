@@ -1543,6 +1543,31 @@ end
 local query
 
 ---@internal
+--- The placeholder on screen is of a contribution that is no longer asked, and the one asked now brings none: it
+--- goes, back to the answer a step came from where there is one. A pinned placeholder with nothing behind it keeps
+--- the reader's float until the answer is there.
+---@param asking Hover.Asking
+local function drop_placeholder(asking)
+  local back = asking.step and asking.behind or nil
+  if back and back.content and not back.content.pending then
+    render_in_place(function()
+      keys.release()
+      back.pinned = _open and _open.pinned or nil
+      _open = back
+      present(back.content)
+    end)
+  elseif not _open.pinned then
+    keys.release()
+    _open = nil
+    float.close()
+  else
+    return
+  end
+  asking.state = nil
+  asking.frame = float.win()
+end
+
+---@internal
 --- Wait for the pending answer `content` of `entry`; its placeholder waits out the grace period.
 ---@param asking Hover.Asking
 ---@param content Hover.Content
@@ -1552,6 +1577,9 @@ local function wait_for(asking, content, name, entry)
   asking.entry, asking.cancel = entry, content.cancel
   asking.id = position_id(name, asking.bufnr, asking.row)
   if content.quiet or type(content.lines) ~= "table" or #content.lines == 0 then
+    if asking.state and _open == asking.state then
+      drop_placeholder(asking)
+    end
     return
   end
   local function placeholder()
