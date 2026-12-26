@@ -15,6 +15,7 @@ return {
     surface = { "command:Hover copy", "binding:Y" },
     docs = "docs/FEATURES/COPY.md",
   },
+  -- No feature sheet: hover.ocr and hover.ocr-fake need images.nvim, and a feature sheet that skips is red on CI.
   {
     id = "hover.ocr",
     title = "gO or :Hover ocr reads the text out of the picture the hover shows, through images.nvim's OCR",
@@ -22,12 +23,14 @@ return {
     perf = "skip:the OCR is tesseract through images.nvim, not hover; images.nvim's sheets measure it where tesseract is",
     docs = "docs/commands.md",
   },
+  -- No sheet: missing_notify_spec and the specs of the preview rules cover what opens by itself.
   {
     id = "hover.quiet",
     title = "Little is on by default: a hover opens only where it has something to say",
     perf = "skip:starts no process: whether a hover opens is decided in the editor (its specs test it)",
     docs = "docs/FEATURES/QUIET.md",
   },
+  -- No sheet: bare_path_spec covers it.
   {
     id = "hover.bare-paths",
     title = "A path without link syntax around it previews the file it names",
@@ -92,12 +95,14 @@ return {
     perf = "skip:starts no process: a float of text",
     docs = "docs/commands.md",
   },
+  -- No sheet: pins_spec covers it.
   {
     id = "hover.pins",
     title = "A link pinned to a file of your own shows that file",
     perf = "skip:starts no process: the pinned file is read",
     docs = "docs/FEATURES/PINS.md",
   },
+  -- No sheet: linkcache_spec covers it.
   {
     id = "hover.link-cache",
     title = "A fetched page of the links you name is kept across sessions",
@@ -121,6 +126,7 @@ return {
     perf = "skip:the crops are ImageMagick through images.nvim, not hover; hover.bindings-zoom and hover.copy-zoom-crop measure them where images.nvim and magick are (no feature sheet: their requires-skip would be red on CI)",
     docs = "docs/FEATURES/ZOOM.md",
   },
+  -- No feature sheet: needs media.nvim and ffmpeg; hover.video-enter covers <CR> where they are.
   {
     id = "hover.video",
     title = "A video file under the cursor shows a still from it, and the paging keys step through it",
