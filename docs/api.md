@@ -222,7 +222,8 @@ positions = {
   hover was hidden or waved away, its float was closed, or the pointer left. A cursor that moves on
   while nothing is on screen does not call it at once; the answer is then simply dropped.
 - A **pinned** placeholder (`:Hover pin`) keeps its question running wherever the cursor or the
-  pointer goes. If nobody answers after all, it closes and says `no answer here`.
+  pointer goes. If nobody answers after all, it closes and says `no answer here`. A new `:Hover show`
+  ends that question, so its placeholder goes, also when the new one waits `quiet`.
 - A reader inside the placeholder (`:Hover focus`) stays inside when the answer replaces it.
 - A late answer is **shown only while the question still stands**: the same buffer in the same
   window, the line unchanged, and the cursor — for the `"mouse"` trigger the pointer, on the same

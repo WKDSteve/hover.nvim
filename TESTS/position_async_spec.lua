@@ -683,6 +683,60 @@ describe("a position hover that is answered later", function()
     assert.is_nil(shown())
   end)
 
+  ---A contribution whose first question waits with a placeholder and whose second as `later` says.
+  ---@param later? { lines?: string[]|false, quiet?: boolean }
+  ---@return { cancelled: integer, sinks: function[] } first_seen
+  ---@return { cancelled: integer, sinks: function[] } second_seen
+  local function then_waits(later)
+    local first, first_seen = slow()
+    local second, second_seen = slow(later)
+    local calls = 0
+    register("a", function(...)
+      calls = calls + 1
+      local fn = calls == 1 and first or second
+      return fn(...)
+    end)
+    return first_seen, second_seen
+  end
+
+  it("takes a pinned placeholder away when a question elsewhere waits quietly", function()
+    local first_seen, second_seen = then_waits({ quiet = true })
+    hover.show({ force = true })
+    settle()
+    assert.is_true(hover.pin(true))
+    api.nvim_win_set_cursor(win, { 2, 1 })
+    assert.is_true(hover.show({ force = true }))
+    assert.equals(1, first_seen.cancelled)
+    settle()
+    assert.is_nil(shown())
+    answer(second_seen, 1, { lines = { "from elsewhere" } })
+    assert.equals("from elsewhere", shown())
+    assert.is_false(hover.pinned())
+  end)
+
+  it("takes a placeholder away when the same place is asked anew and waits quietly", function()
+    then_waits({ quiet = true })
+    hover.show({ force = true })
+    settle()
+    assert.equals("working…", shown())
+    hover.show({ force = true })
+    settle()
+    assert.is_nil(shown())
+  end)
+
+  it("leaves no pinned placeholder when the reader moves on before the next one", function()
+    then_waits()
+    hover.show({ force = true })
+    settle()
+    assert.is_true(hover.pin(true))
+    api.nvim_win_set_cursor(win, { 2, 1 })
+    hover.show({ force = true })
+    -- Gone before the grace period: the new placeholder is never shown.
+    api.nvim_win_set_cursor(win, { 1, 1 })
+    settle()
+    assert.is_nil(shown())
+  end)
+
   it("takes away the placeholder of one that declined when the next one waits quietly", function()
     local first, first_seen = slow()
     register("a", first)

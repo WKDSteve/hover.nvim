@@ -2135,8 +2135,17 @@ function M.show_position(bufnr, opts)
       _suppressed = nil
     end
     next_generation()
-    -- What is on screen is about another place: it does not stand next to this question.
-    if _open and not _open.pinned and _open.place ~= place then
+    -- What is on screen about another place does not stand next to this question. A placeholder still up is of
+    -- the question `stop_asking` just ended, so nothing would ever take it down: it goes, pinned or not. Only an
+    -- unpinned one at the same place may stand until the next placeholder takes over.
+    local silent = content.quiet or type(content.lines) ~= "table" or #content.lines == 0
+    if
+      _open
+      and (
+        (not _open.pinned and _open.place ~= place)
+        or (placeholder_up() and (_open.pinned or silent))
+      )
+    then
       keys.release()
       _open = nil
       float.close()
