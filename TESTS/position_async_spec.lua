@@ -138,6 +138,23 @@ describe("registry.position_at with an answer that comes later", function()
     assert.equals(1, seen.cancelled)
   end)
 
+  it("calls nobody when cancel comes after the answer, before it is delivered", function()
+    local fn, seen = slow()
+    register("a", fn)
+    local got = 0
+    local content = registry.position_at(0, 1, 0, {
+      on_result = function()
+        got = got + 1
+      end,
+    })
+    seen.sink({ lines = { "late" } })
+    content.cancel()
+    settle()
+    assert.equals(0, got)
+    -- the contributor answered: there is nothing left of it to end
+    assert.equals(0, seen.cancelled)
+  end)
+
   it("takes an answer given before the function returned", function()
     register("cached", function(_, _, _, on_result)
       on_result({ lines = { "from the cache" } })

@@ -322,6 +322,7 @@ end
 ---@return Hover.Content|nil
 local function ask_position(fn, bufnr, row, col, on_result)
   local returned, waiting, early = false, false, nil
+  local cancelled = false
   local sink
   if on_result then
     sink = function(content)
@@ -333,7 +334,10 @@ local function ask_position(fn, bufnr, row, col, on_result)
         -- Scheduled: the answer may come from a fast event context (a process or
         -- request callback), where no window can be opened.
         vim.schedule(function()
-          on_result(answer_of(content))
+          -- also a `cancel` that came after the answer, before this ran
+          if not cancelled then
+            on_result(answer_of(content))
+          end
         end)
       end
     end
@@ -365,6 +369,7 @@ local function ask_position(fn, bufnr, row, col, on_result)
   -- A copy: the contributor's own table stays as it made it.
   local pending = vim.tbl_extend("force", {}, content)
   pending.cancel = function()
+    cancelled = true
     if not waiting then
       return
     end
