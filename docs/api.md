@@ -226,7 +226,8 @@ positions = {
 - A reader inside the placeholder (`:Hover focus`) stays inside when the answer replaces it.
 - A late answer is **shown only while the question still stands**: the same buffer in the same
   window, the line unchanged, and the cursor — for the `"mouse"` trigger the pointer, on the same
-  word — still there.
+  word — still there. An answer to a question nobody asked for (the trigger's) is also dropped once
+  the mode is no longer `auto`.
 
 `<M-n>` / `:Hover next` waits the same way, keeping the answer on screen until the next one is
 there; if nobody answers after all, it stays.

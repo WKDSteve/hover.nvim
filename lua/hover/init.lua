@@ -1368,10 +1368,13 @@ local function still_there(asking)
   if not api.nvim_buf_is_valid(asking.bufnr) then
     return false
   end
-  -- Switched off while it was out: everything, or what the trigger may open.
+  -- Switched off while it was out: everything, or what the trigger may open (in "manual" it opens nothing).
   if
     not config.is_enabled()
-    or not (asking.requested or (config.positions_enabled() and config.auto_hover_for("position")))
+    or not (
+      asking.requested
+      or (config.is_auto() and config.positions_enabled() and config.auto_hover_for("position"))
+    )
   then
     return false
   end
