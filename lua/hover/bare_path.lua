@@ -332,15 +332,81 @@ local function gopath_can_help(token)
 end
 
 ---@internal
+--- What `<cfile>` would read with the cursor on byte `col` (0-based). `expand()` only knows the cursor, so this
+--- follows Neovim's `file_name_in_line`: the next 'isfname' character at or behind `col`, widened both ways, with
+--- its rules for URLs, drive letters, `\ ` and one trailing punctuation mark. TESTS/pointer_spec.lua holds it
+--- against `expand("<cfile>")` column by column.
+---@param line string
+---@param col integer
+---@return string
+local function cfile_at(line, col)
+  local function next_of(i)
+    return i + vim.str_utf_end(line, i) + 1
+  end
+  local function filec(i)
+    return vim.fn.match(line:sub(i, next_of(i) - 1), [[^\f]]) == 0
+  end
+  local function url(i)
+    return line:find("^://", i) ~= nil or line:find("^:\\\\", i) ~= nil
+  end
+
+  local first = col + 1 + vim.str_utf_start(line, col + 1)
+  while first <= #line and not filec(first) do
+    first = next_of(first)
+  end
+  if first > #line then
+    return ""
+  end
+  while first > 1 do
+    local before = first - 1 + vim.str_utf_start(line, first - 1)
+    if first > 2 and line:find("^%a:[\\/]", first - 2) then
+      before = first - 2
+    end
+    -- Neovim takes a multibyte character in front along whatever it is.
+    if before == first - 1 and not (filec(before) or url(before)) then
+      break
+    end
+    first = before
+  end
+
+  local last = first
+  if line:find("^%a:[\\/]", first) or line:find("^%a:$", first) then
+    last = first + 2
+  end
+  local scheme, is_url = true, false
+  while last <= #line do
+    local c = line:sub(last, last)
+    local escaped = line:find("^\\ ", last) ~= nil
+    if not (escaped or filec(last) or url(last) or (is_url and c:find("^[:?&=]"))) then
+      break
+    end
+    if c:find("^%a") then
+      is_url = is_url or (scheme and url(last + 1))
+    else
+      scheme = false
+    end
+    last = escaped and last + 2 or next_of(last)
+  end
+  local found = line:sub(first, last - 1)
+  if #found > 2 and found:find("[%.,:;!]$") and found:sub(-2, -2) ~= "." then
+    found = found:sub(1, -2)
+  end
+  return found
+end
+
+--- (For the specs.)
+M._cfile_at = cfile_at
+
+---@internal
 --- The `<cfile>` token, resolved against the buffer's own directory first and
 --- the cwd second — the same order `classify.resolve_path` uses for a link,
 --- so a bare `./a.png` and a linked `./a.png` resolve identically.
 ---@param bufnr integer
+---@param cfile string what `<cfile>` reads at the position asked about
 ---@return string|nil path raw target as written
 ---@return integer|nil line 1-based line the target named, if any
 ---@return integer|nil line_end last line, when the target named a range
-local function via_cfile(bufnr)
-  local cfile = vim.fn.expand("<cfile>")
+local function via_cfile(bufnr, cfile)
   if type(cfile) ~= "string" or cfile == "" then
     return nil
   end
@@ -436,7 +502,7 @@ end
 --- reaching the resolver. See `hover.scope` for what counts as code and for
 --- the five ways it declines to decide.
 ---@param bufnr? integer
----@param opts? { missing?: boolean, code?: boolean, force?: boolean, trace?: table } `missing` and `code` default to true; `force` runs the full resolver; `trace`, when given, is filled with which gate refused.
+---@param opts? { missing?: boolean, code?: boolean, force?: boolean, trace?: table, at?: integer[] } `at`: `{ row, col }` to read instead of the cursor, without gopath, which only reads at the cursor; `missing` and `code` default to true; `force` runs the full resolver; `trace`, when given, is filled with which gate refused.
 ---@return Hover.Source|nil
 function M.under_cursor(bufnr, opts)
   opts = opts or {}
@@ -449,7 +515,7 @@ function M.under_cursor(bufnr, opts)
     return nil
   end
 
-  local pos = api.nvim_win_get_cursor(win)
+  local pos = opts.at or api.nvim_win_get_cursor(win)
   local row, col = pos[1], pos[2]
   local line = api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1]
   if not line or line == "" then
@@ -469,7 +535,7 @@ function M.under_cursor(bufnr, opts)
     return nil
   end
 
-  local cfile = vim.fn.expand("<cfile>")
+  local cfile = opts.at and cfile_at(line, col) or vim.fn.expand("<cfile>")
   local token = trim_delimiters(type(cfile) == "string" and cfile or "")
   if trace then
     trace.token = token
@@ -519,16 +585,16 @@ function M.under_cursor(bufnr, opts)
   -- `target_line`, not `line`: `line` is already the buffer line's *text*
   -- above, and this is a line *number* the target named.
   local resolved, target_line, target_line_end
-  local gopath_ok = not line_has_network_path(line)
+  local gopath_ok = not opts.at and not line_has_network_path(line)
   if opts.force then
     if gopath_ok then
       resolved, target_line = via_gopath()
     end
     if not resolved then
-      resolved, target_line, target_line_end = via_cfile(bufnr)
+      resolved, target_line, target_line_end = via_cfile(bufnr, cfile)
     end
   else
-    resolved, target_line, target_line_end = via_cfile(bufnr)
+    resolved, target_line, target_line_end = via_cfile(bufnr, cfile)
     if not resolved and gopath_ok and gopath_can_help(token) then
       resolved, target_line = via_gopath()
     end

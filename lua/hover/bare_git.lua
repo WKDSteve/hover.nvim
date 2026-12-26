@@ -91,7 +91,7 @@ end
 
 --- The commit reference under the cursor. No process is started here.
 ---@param bufnr? integer
----@param opts? { force?: boolean }
+---@param opts? { force?: boolean, at?: integer[] } `at`: `{ row, col }` to read instead of the cursor
 ---@return Hover.Source|nil
 function M.under_cursor(bufnr, opts)
   if not bufnr or bufnr == 0 then
@@ -102,7 +102,7 @@ function M.under_cursor(bufnr, opts)
     return nil
   end
 
-  local pos = api.nvim_win_get_cursor(win)
+  local pos = opts and opts.at or api.nvim_win_get_cursor(win)
   local row, col = pos[1], pos[2]
   local line = api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1]
   local ref = line and M.ref_at(line, col, opts)

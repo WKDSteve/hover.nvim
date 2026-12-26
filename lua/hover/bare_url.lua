@@ -160,8 +160,9 @@ local MAX_TOKEN = 8192
 --- The URL under the cursor, in the shape `hover` expects from a
 --- source.
 ---@param bufnr? integer
+---@param at? integer[] `{ row, col }` to read instead of the cursor
 ---@return Hover.Source|nil
-function M.under_cursor(bufnr)
+function M.under_cursor(bufnr, at)
   if not bufnr or bufnr == 0 then
     bufnr = api.nvim_get_current_buf()
   end
@@ -171,7 +172,7 @@ function M.under_cursor(bufnr)
     return nil
   end
 
-  local pos = api.nvim_win_get_cursor(win)
+  local pos = at or api.nvim_win_get_cursor(win)
   local row, col = pos[1], pos[2]
   local line = api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1]
   if not line or line == "" then
