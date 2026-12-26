@@ -114,7 +114,8 @@ require("hover.registry").register("your.nvim", {
   },
   -- "is there anything to say about this place?" Asked only after every
   -- source declined, because a target is the more specific reading of the
-  -- same place. Returns finished content -- there is nothing to classify.
+  -- same place. Returns content -- there is nothing to classify -- now or
+  -- later (see "An answer that comes later" below).
   positions = {
     function(bufnr, row, col)
       local note = something_about(bufnr, row)
@@ -176,6 +177,65 @@ your answer is, is knowledge only you have: measured, a git start costs ~41 ms, 
 It also does **not** count as "something that could answer" when the trigger decides
 whether to install itself at all. A buffer whose only contribution is request-only gets no
 `CursorHold` — one that woke, asked nobody and slept again would be pure cost.
+
+### An answer that comes later
+
+A position preview that has to wait — for a server, a process — need not block Neovim. It is
+handed a fourth argument, returns a **pending** answer and calls that function with the real one:
+
+```lua
+positions = {
+  { on_request = true, fn = function(bufnr, row, col, on_result)
+    if not on_result then
+      return answer_now(bufnr, row, col)   -- nobody can wait: block, or return nil
+    end
+    local job = start(bufnr, row, col, function(text)
+      -- any context is fine, also a libuv callback
+      on_result(text and { lines = { text }, title = "your.nvim" } or nil)
+    end)
+    return {
+      pending = true,
+      title = "your.nvim",
+      lines = { "asking…" },               -- the placeholder; leave out for none
+      cancel = function() job:kill() end,  -- nobody waits any more
+    }
+  end },
+}
+```
+
+`fn(bufnr, row, col, on_result?)` returns one of:
+
+| Return | Meaning |
+| --- | --- |
+| `nil` (or anything without a non-empty `lines`) | declined; the next contribution is asked |
+| `{ lines = {…}, … }` | the answer, as ever; `on_result` is not used |
+| `{ pending = true, lines?, title?, cancel?, quiet? }` | the answer comes through `on_result` |
+
+- **`on_result(content|nil)`** — call it once; later calls are ignored. `nil`, or content without
+  lines, is a decline after all, and the next contribution is asked. Calling it before returning
+  (a cache hit) works, as long as the return value is still the pending table. It may be called from
+  a fast event context; hover.nvim goes to the main loop itself. There is **no timeout**: a request
+  that can hang is yours to end.
+- **`lines`** of the pending table are shown after `placeholder_grace_ms` (default 250). With
+  `quiet = true`, or without lines, nothing is shown until there is an answer.
+- **`cancel`** — called at most once, and not after `on_result`: another request was made, the
+  hover was hidden or waved away, its float was closed, or the pointer left. A cursor that moves on
+  while nothing is on screen does not call it at once; the answer is then simply dropped.
+- A late answer is **shown only while the question still stands**: the same buffer in the same
+  window, the line unchanged, and the cursor — for the `"mouse"` trigger the pointer, on the same
+  word — still there.
+
+`<M-n>` / `:Hover next` waits the same way, keeping the answer on screen until the next one is
+there; if nobody answers after all, it stays.
+
+**Compatibility.** An older hover.nvim passes no fourth argument, so `type(on_result) ==
+"function"` is all a contribution needs to check; `require("hover.registry").async_positions` is
+`true` where it can, for code that has to decide before it is asked. The same holds for a caller of
+`registry.position_at(bufnr, row, col, opts)`: without `opts.on_result` contributions get no
+function, and a pending answer counts as a decline (its `cancel` is called). With it, the pending
+table is returned — `on_result` gets the answer unless its `cancel` ran first — and the third
+return value is what to pass back as `opts.after` (ask on behind it) or `opts.ring` (ask all the
+others, starting behind it).
 
 ### Three rules that follow from the shape
 

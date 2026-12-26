@@ -124,7 +124,7 @@ is about that module specifically, as opposed to the module merely being
 | `formats.lua` | `video_spec.lua` | data table + three lookups; no dedicated file needed |
 | `git_batch.lua` | `git_batch_spec.lua` | real git; the end with a killed Neovim included |
 | `health.lua` | `health_spec.lua` | added by the 2026-09-18 audit — had zero coverage before it; see below |
-| `init.lua` | nearly every spec, `late_answer_spec.lua`, `position_then_target_spec.lua`, `line_rerender_spec.lua` | `require("hover")` is the plugin's own public surface; exercised end to end throughout |
+| `init.lua` | nearly every spec, `late_answer_spec.lua`, `position_async_spec.lua`, `position_then_target_spec.lua`, `line_rerender_spec.lua` | `require("hover")` is the plugin's own public surface; exercised end to end throughout |
 | `linkcache.lua` | `linkcache_spec.lua` | driven through `preview.url.fetch` with `lib.nvim.net.curl` stubbed; "a new session" is the in-memory stores dropped with the directory left standing |
 | `notify.lua` | — | a one-line re-export of `lib.nvim.notify`; nothing of its own to test |
 | `persist.lua` | `persist_spec.lua` | |
@@ -143,7 +143,7 @@ is about that module specifically, as opposed to the module merely being
 | `preview/video.lua` | `video_spec.lua` | |
 | `preview/webpdf.lua` | `webpdf_spec.lua`, `webpdf_proto_spec.lua` | |
 | `preview/window.lua` | `window_spec.lua` | |
-| `registry.lua` | `registry_spec.lua` | |
+| `registry.lua` | `registry_spec.lua`, `position_async_spec.lua` | the latter: a position preview that answers later, and when its answer may still be shown |
 | `scope.lua` | `scope_spec.lua` | |
 | `status_view.lua` | `status_view_spec.lua` | |
 | `switches.lua` | `switches_spec.lua` | |

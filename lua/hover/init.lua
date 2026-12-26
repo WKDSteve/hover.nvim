@@ -70,6 +70,19 @@ local _waved = nil
 
 ---@type fun()|nil Ends the process behind the preview being made, where the previewer offers that.
 local _cancel = nil
+---@type Hover.Asking|nil The position question whose answer is still out. Apart from `_open`, which stays what is on
+--- screen until there is something to put in its place.
+local _asking = nil
+
+---@internal
+--- Nobody waits for that answer any more.
+local function stop_asking()
+  local asking = _asking
+  _asking = nil
+  if asking and asking.cancel then
+    pcall(asking.cancel)
+  end
+end
 
 ---@internal
 --- End the process nobody waits for any more.
@@ -79,6 +92,7 @@ local function cancel_running()
   if cancel then
     pcall(cancel)
   end
+  stop_asking()
 end
 
 ---@internal
@@ -1257,9 +1271,342 @@ end
 ---@return nil
 function M.unpoint()
   _waved = nil
+  -- What it asked about and has no answer to yet, too -- but not a step taken in a pinned hover.
+  if _asking and _asking.pointer and not (_asking.step and _open and _open.pinned) then
+    stop_asking()
+  end
   if _open and _open.pointer and not _open.pinned and not float.is_focused() then
     M.hide()
   end
+end
+
+-- ---------------------------------------------------------------------------
+-- A position answer that comes later
+-- ---------------------------------------------------------------------------
+
+---@internal
+--- Where the run of characters of one kind around byte `col` begins: the word
+--- the pointer stands on, so that a hand that trembles within it keeps the
+--- question it asked. Reads `'iskeyword'` of the current buffer.
+---@param line string
+---@param col integer 0-based byte
+---@return integer col 0-based byte
+local function word_start(line, col)
+  local starts = vim.str_utf_pos(line)
+  local i = 0
+  for k, from in ipairs(starts) do
+    if from > col + 1 then
+      break
+    end
+    i = k
+  end
+  if i == 0 then
+    return col
+  end
+  local function class(k)
+    return vim.fn.charclass(line:sub(starts[k], (starts[k + 1] or #line + 1) - 1))
+  end
+  local want = class(i)
+  while i > 1 and class(i - 1) == want do
+    i = i - 1
+  end
+  return starts[i] - 1
+end
+
+---@internal
+--- What a position question is about: the cell of the cursor, or the word under the pointer.
+---@param win integer
+---@param bufnr integer
+---@param row integer 1-based
+---@param col integer 0-based
+---@param pointer boolean
+---@return string place
+---@return string text the line, to see whether it is still the same one
+local function place_of(win, bufnr, row, col, pointer)
+  local text = api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1] or ""
+  if pointer then
+    col = api.nvim_win_call(win, function()
+      return word_start(text, col)
+    end)
+  end
+  return table.concat({ pointer and "pointer" or "cursor", win, bufnr, row, col }, ":"), text
+end
+
+---@internal
+--- Whether an answer may still be put on screen: the reader has not left the
+--- place it was asked about. That another request came, or that the float was
+--- closed, is not decided here -- both end the question (`stop_asking`).
+---@param asking Hover.Asking
+---@return boolean
+local function still_there(asking)
+  if not api.nvim_buf_is_valid(asking.bufnr) then
+    return false
+  end
+  -- Switched off while it was out: everything, or what the trigger may open.
+  if
+    not config.is_enabled()
+    or not (asking.requested or (config.positions_enabled() and config.auto_hover_for("position")))
+  then
+    return false
+  end
+  -- A float that was up and is gone, closed by whatever means.
+  if asking.frame and float.win() ~= asking.frame then
+    return false
+  end
+  -- Pinned by the reader: it stays while the cursor goes elsewhere.
+  if
+    _open
+    and _open.pinned
+    and float.win()
+    and (_open == asking.state or (asking.step and _open == asking.behind))
+  then
+    return true
+  end
+  local mode = api.nvim_get_mode().mode:sub(1, 1)
+  if
+    not (api.nvim_win_is_valid(asking.win) and api.nvim_win_get_buf(asking.win) == asking.bufnr)
+    -- Gone typing since; a question asked from there is still wanted there.
+    or (mode ~= asking.mode and (mode == "i" or mode == "R" or mode == "t"))
+    or api.nvim_buf_get_lines(asking.bufnr, asking.row - 1, asking.row, false)[1] ~= asking.text
+  then
+    return false
+  end
+  if not asking.pointer then
+    return vim.deep_equal(where(), asking.at)
+  end
+  -- The pointer, not the cursor. On the float itself the reader is looking at it.
+  local at, mouse = require("hover.pointer").under()
+  if float.contains(mouse.screenrow, mouse.screencol) then
+    return true
+  end
+  return at ~= nil
+    and at.win == asking.win
+    and place_of(at.win, at.buf, at.row, at.col, true) == asking.place
+end
+
+---@internal
+--- Dismissal identity of a position answer.
+---@param name string|nil
+---@param bufnr integer
+---@param row integer
+---@return string
+local function position_id(name, bufnr, row)
+  return table.concat({ "position", name or "?", bufnr, row }, "|")
+end
+
+---@internal
+--- What `_open` records for a position answer on screen.
+---@param asking Hover.Asking
+---@param name string|nil
+---@param entry table|nil
+---@param content Hover.Content
+---@return Hover.Open
+local function position_state(asking, name, entry, content)
+  return {
+    position = position_id(name, asking.bufnr, asking.row),
+    entry = entry,
+    content = content,
+    bufnr = asking.bufnr,
+    win = asking.win,
+    row = asking.row,
+    col = asking.col,
+    place = asking.place,
+    text = asking.text,
+    late = asking.late,
+    requested = asking.requested,
+    pointer = asking.pointer,
+    anchor = asking.anchor,
+    lines = content.lines,
+  }
+end
+
+---@internal
+--- Put an answer to `asking`, or its placeholder, on screen.
+---@param asking Hover.Asking
+---@param name string|nil
+---@param entry table|nil
+---@param content Hover.Content
+local function put_position(asking, name, entry, content)
+  -- A pin on what this one replaces for the same question is the reader's, and stays.
+  local pinned = _open ~= nil
+    and _open.pinned == true
+    and (_open == asking.state or (asking.step and _open == asking.behind))
+  local state = position_state(asking, name, entry, content)
+  state.pinned = pinned or nil
+  keys.release()
+  _open, asking.state = state, state
+  present(content)
+  asking.frame = float.win()
+end
+
+---@internal
+--- Whether `id` was waved away from this place. Anything else ends the cursor's dismissal, as for any hover.
+---@param asking Hover.Asking
+---@param id string
+---@return boolean
+local function waved_away(asking, id)
+  if asking.pointer then
+    return _waved == id
+  end
+  if _suppressed and not asking.force and _suppressed == id then
+    return true
+  end
+  _suppressed = nil
+  return false
+end
+
+---@internal
+--- Nobody answered after all.
+---@param asking Hover.Asking
+local function no_answer(asking)
+  if not asking.step then
+    -- As where nothing answers at once.
+    if asking.pointer then
+      M.unpoint()
+    else
+      quiet(nil)
+    end
+    return
+  end
+  require("hover.notify").info("no other answer here")
+  local back = asking.behind
+  if not (back and back.content) or back.content.pending then
+    -- Only a placeholder was there, and its question ended with the step.
+    M.hide()
+  elseif _open ~= back then
+    keys.release()
+    -- A pin taken on the placeholder holds for what comes back.
+    back.pinned = _open and _open.pinned or nil
+    _open = back
+    present(back.content)
+  end
+end
+
+---@internal
+--- Ask the position previews about the place of `asking`, in its window.
+---@type fun(asking: Hover.Asking, after?: table): Hover.Content|nil, string|nil, table|nil
+local query
+
+---@internal
+--- Wait for the pending answer `content` of `entry`; its placeholder waits out the grace period.
+---@param asking Hover.Asking
+---@param content Hover.Content
+---@param name string|nil
+---@param entry table
+local function wait_for(asking, content, name, entry)
+  asking.entry, asking.cancel = entry, content.cancel
+  asking.id = position_id(name, asking.bufnr, asking.row)
+  if content.quiet or type(content.lines) ~= "table" or #content.lines == 0 then
+    return
+  end
+  local function placeholder()
+    if _asking == asking and asking.entry == entry and still_there(asking) then
+      put_position(asking, name, entry, content)
+    end
+  end
+  if asking.state and _open == asking.state then
+    -- A placeholder is up already: the next one takes its place.
+    placeholder()
+  else
+    vim.defer_fn(placeholder, config.placeholder_grace_ms())
+  end
+end
+
+---@internal
+--- The late answer of `entry`, nil when it declined after all.
+---@param asking Hover.Asking
+---@param name string|nil
+---@param entry table|nil
+---@param result Hover.Content|nil
+local function answered(asking, name, entry, result)
+  if _asking ~= asking or asking.entry ~= entry then
+    return
+  end
+  if not still_there(asking) then
+    _asking = nil
+    -- A placeholder does not stay without an answer to come.
+    if asking.state and _open == asking.state and not _open.pinned then
+      M.hide()
+    end
+    return
+  end
+  local content = result
+  if not content then
+    -- The next one in line, and only now that the reader is known to be waiting.
+    content, name, entry = query(asking, entry)
+    if content and content.pending and entry then
+      wait_for(asking, content, name, entry)
+      return
+    end
+  end
+  _asking = nil
+  if not content then
+    no_answer(asking)
+  elseif not asking.step and waved_away(asking, position_id(name, asking.bufnr, asking.row)) then
+    if asking.state and _open == asking.state then
+      M.hide()
+    end
+  else
+    asking.late = true
+    put_position(asking, name, entry, content)
+  end
+end
+
+query = function(asking, after)
+  local content, name, entry
+  if not api.nvim_buf_is_valid(asking.bufnr) then
+    return nil
+  end
+  local function ask_all()
+    content, name, entry =
+      require("hover.registry").position_at(asking.bufnr, asking.row, asking.col, {
+        force = asking.force,
+        ring = asking.ring,
+        after = after,
+        on_result = function(result)
+          answered(asking, name, entry, result)
+        end,
+      })
+  end
+  if api.nvim_win_is_valid(asking.win) and api.nvim_win_get_buf(asking.win) == asking.bufnr then
+    api.nvim_win_call(asking.win, ask_all)
+  else
+    -- A step in a pinned hover whose window shows something else by now.
+    ask_all()
+  end
+  return content, name, entry
+end
+
+---@internal
+--- Whether what the trigger asks for at this place is already asked, or was answered late and is on screen. It
+--- comes round again after any key, and asking anew would cancel the work and start it over.
+---@param bufnr integer
+---@param at Hover.Pointer|nil
+---@return boolean
+local function underway(bufnr, at)
+  if not (_asking or (_open and _open.late)) then
+    return false
+  end
+  local win = at and at.win or api.nvim_get_current_win()
+  if api.nvim_win_get_buf(win) ~= bufnr then
+    return false
+  end
+  local pos = at and { at.row, at.col } or api.nvim_win_get_cursor(win)
+  local place, text = place_of(win, bufnr, pos[1], pos[2], at ~= nil)
+  ---@param question Hover.Asking|Hover.Open
+  local function same(question)
+    -- A question the trigger asked lives only while the trigger would still ask it.
+    return question.place == place
+      and question.text == text
+      and (
+        question.requested == true
+        or (config.positions_enabled() and config.auto_hover_for("position"))
+      )
+  end
+  if _asking and same(_asking) and still_there(_asking) then
+    return true
+  end
+  return _open ~= nil and _open.late == true and float.win() ~= nil and same(_open)
 end
 
 --- Show the hover for the target under the cursor. No-op when there is none.
@@ -1288,10 +1635,20 @@ function M.show(opts)
   local at = opts.pointer
   if at then
     -- A hover somebody asked for, or is inside of, is not the pointer's to replace.
-    if float.is_focused() or (_open and _open.requested and not gone(_generation)) then
+    if
+      float.is_focused()
+      or (_open and _open.requested and not gone(_generation))
+      or (_asking and _asking.requested and still_there(_asking))
+    then
       return false
     end
-  elseif not opts.force and _open and _open.pointer and not gone(_generation) then
+  elseif
+    not opts.force
+    and (
+      (_open and _open.pointer and not gone(_generation))
+      or (_asking and _asking.pointer and vim.deep_equal(_asking.at, where()))
+    )
+  then
     -- And the trigger leaves the pointer's hover alone while the cursor has not moved: a moving
     -- mouse alone brings CursorHold round again.
     return false
@@ -1339,6 +1696,9 @@ function M.show(opts)
     quiet(at)
     return false
   end
+
+  -- A target is what is asked about now: a position answer still out is out of date.
+  stop_asking()
 
   local source = api.nvim_buf_get_name(bufnr)
   local target = classify_target(found.target, source ~= "" and source or nil, found, bufnr)
@@ -1610,10 +1970,23 @@ end
 --- Dismissal works the same way it does for a target, keyed by plugin and
 --- row: waving away a deprecation note keeps it away while the cursor stays
 --- on that line, and moving to another line brings it back.
+---
+--- An answer may come later (`Hover.PositionFn`). It is shown only while the
+--- question still stands: no other request or `hide`, the float not closed,
+--- the buffer and window the same, and the cursor -- for the "mouse" trigger
+--- the pointer -- still on the place.
 ---@param bufnr integer
 ---@param opts { force?: boolean, pointer?: Hover.Pointer }
----@return boolean shown
+---@return boolean shown `true` also while the answer is still out
 function M.show_position(bufnr, opts)
+  -- `0` means the current buffer; a late answer is checked against the handle.
+  if bufnr == 0 then
+    bufnr = api.nvim_get_current_buf()
+  end
+  -- Before the gates below: they are about asking, and this one was asked.
+  if not opts.force and underway(bufnr, opts.pointer) then
+    return true
+  end
   -- `has_positions` answers about the *automatic* trigger: it deliberately
   -- does not count an `on_request` contribution, so a buffer whose only one
   -- is force-only gets no CursorHold. Using it as a guard here too would make
@@ -1643,15 +2016,52 @@ function M.show_position(bufnr, opts)
   local pos = at and { at.row, at.col } or api.nvim_win_get_cursor(win)
   local row, col = pos[1], pos[2]
 
-  local content, name
-  api.nvim_win_call(win, function()
-    content, name = require("hover.registry").position_at(bufnr, row, col, { force = opts.force })
-  end)
+  local place, text = place_of(win, bufnr, row, col, at ~= nil)
+  ---@type Hover.Asking
+  local asking = {
+    bufnr = bufnr,
+    win = win,
+    row = row,
+    col = col,
+    place = place,
+    text = text,
+    at = where(),
+    mode = api.nvim_get_mode().mode:sub(1, 1),
+    pointer = at and true or nil,
+    anchor = at and { at.screenrow, at.screencol } or nil,
+    force = opts.force == true,
+    requested = opts.force == true or nil,
+  }
+  -- A newer question: the one still out ends before anyone is asked again.
+  stop_asking()
+  local content, name, entry = query(asking)
   if not content then
     return false
   end
 
-  local id = table.concat({ "position", name or "?", bufnr, row }, "|")
+  local id = position_id(name, bufnr, row)
+  if content.pending and entry then
+    if (at and _waved == id) or (not at and not opts.force and _suppressed == id) then
+      content.cancel()
+      return false
+    end
+    -- The cursor has left whatever was dismissed, as with an answer given at once.
+    if not at then
+      _suppressed = nil
+    end
+    next_generation()
+    -- What is on screen is about another place: it does not stand next to this question.
+    if _open and not _open.pinned and _open.place ~= place then
+      keys.release()
+      _open = nil
+      float.close()
+    end
+    asking.frame = float.win()
+    _asking = asking
+    wait_for(asking, content, name, entry)
+    return true
+  end
+
   if at then
     if _waved == id then
       return false
@@ -1663,7 +2073,9 @@ function M.show_position(bufnr, opts)
       and float.win()
       and vim.deep_equal(_open.lines, content.lines)
     then
-      _open.col = col
+      -- Where it now counts from: a later step is asked about, and held to, this place.
+      _open.col, _open.place, _open.text = col, place, text
+      _open.win, _open.entry = win, entry
       return true
     end
   elseif _suppressed then
@@ -1678,19 +2090,9 @@ function M.show_position(bufnr, opts)
   keys.release()
   -- No `target` field: that absence is what `scroll` and `identity` read to
   -- tell the two kinds apart, rather than a flag either could forget to set.
-  -- `col` and `position_nth` so `next_position` can ask the same place for
-  -- its next answer. The row alone was enough while only one could win.
-  _open = {
-    position = id,
-    bufnr = bufnr,
-    row = row,
-    col = col,
-    position_nth = 1,
-    requested = opts.force == true or nil,
-    pointer = at and true or nil,
-    anchor = at and { at.screenrow, at.screencol } or nil,
-    lines = content.lines,
-  }
+  -- `col` and `entry` so `next_position` can ask the same place for its next
+  -- answer. The row alone was enough while only one could win.
+  _open = position_state(asking, name, entry, content)
   present(content)
   return true
 end
@@ -1716,50 +2118,59 @@ end
 --- Wraps: past the last answer it returns to the first, so the key is a ring
 --- rather than a dead end. With only one answer it says so instead, because a
 --- key that silently does nothing is indistinguishable from a broken one.
----@return boolean stepped
+---
+--- Only the contributions behind the one on screen are asked, not the earlier
+--- ones again. The next one may answer later: what is on screen stays until
+--- then, and a step taken meanwhile goes on behind the one that is out.
+---@return boolean stepped `true` also while the answer is still out
 function M.next_position()
   if not (_open and _open.position and float.win()) then
     keys.release()
     return false
   end
 
-  local registry = require("hover.registry")
-  local current = _open.position_nth or 1
+  local open = _open
+  local earlier = _asking and _asking.step and _asking or nil
+  -- The placeholder of the step before is not something to go back to: what was behind it is.
+  local placeholder = earlier ~= nil and open == earlier.state
+  local win = open.win and api.nvim_win_is_valid(open.win) and open.win
+    or api.nvim_get_current_win()
+  ---@type Hover.Asking
+  local asking = {
+    bufnr = open.bufnr,
+    win = win,
+    row = open.row,
+    col = open.col or 0,
+    place = open.place,
+    text = open.text,
+    at = where(),
+    mode = api.nvim_get_mode().mode:sub(1, 1),
+    pointer = open.pointer,
+    anchor = open.anchor,
+    force = true,
+    -- stepping is a request, also in a hover that opened by itself
+    requested = true,
+    step = true,
+    ring = earlier and earlier.entry or open.entry,
+    behind = earlier and placeholder and earlier.behind or open,
+    state = placeholder and open or nil,
+  }
 
-  ---@param nth integer
-  ---@return Hover.Content|nil, string|nil
-  local function ask(nth)
-    return registry.position_at(_open.bufnr, _open.row, _open.col or 0, {
-      force = true,
-      nth = nth,
-    })
-  end
-
-  local nth = current + 1
-  local content, name = ask(nth)
-  if not content and current > 1 then
-    nth = 1
-    content, name = ask(nth)
-  end
+  local content, name, entry = query(asking)
   if not content then
     require("hover.notify").info("no other answer here")
     return false
   end
 
-  local id = table.concat({ "position", name or "?", _open.bufnr, _open.row }, "|")
   next_generation()
+  if content.pending and entry then
+    asking.frame = float.win()
+    _asking = asking
+    wait_for(asking, content, name, entry)
+    return true
+  end
   keys.release()
-  _open = {
-    position = id,
-    bufnr = _open.bufnr,
-    row = _open.row,
-    col = _open.col,
-    position_nth = nth,
-    -- stepping is a request, also in a hover that opened by itself
-    requested = true,
-    pointer = _open.pointer,
-    anchor = _open.anchor,
-  }
+  _open = position_state(asking, name, entry, content)
   present(content)
   return true
 end
@@ -3126,6 +3537,12 @@ end
 --- only the mode has to be remembered and undone.
 ---@return boolean dismissed false when no hover was open
 function M.dismiss()
+  -- A question with nothing on screen yet is waved away like a hover.
+  if _asking and _asking.id and not float.win() then
+    _suppressed, _waved = _asking.id, _asking.id
+    M.hide()
+    return true
+  end
   if not _open then
     return false
   end
