@@ -51,12 +51,20 @@ describe("hover.preview.monitor.detect, parsing the helper script's stdout", fun
     assert.same({ screen = 0, x = 100, y = 200, w = 800, h = 600 }, result)
   end)
 
-  it("creates the cache directory for the helper script when it is missing", function()
-    -- A fresh profile has no cache directory yet; the script could not be written and detect()
-    -- answered nil forever (the stubbed stdout was never even asked for).
-    stub_stdout("0 1 2 3 4\n")
-    monitor.detect()
-    assert.equals(1, vim.fn.isdirectory(vim.fn.stdpath("cache")))
+  it("writes the helper script before it starts it", function()
+    local script
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.system = function(argv, _opts)
+      script = argv[#argv]
+      assert.equals(1, vim.fn.filereadable(script))
+      return {
+        wait = function()
+          return { code = 0, stdout = "0 1 2 3 4\n" }
+        end,
+      }
+    end
+    assert.is_not_nil(monitor.detect())
+    assert.is_not_nil(script)
   end)
 
   it("reports no screen index for a negative screen, keeping the rectangle", function()
