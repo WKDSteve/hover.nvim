@@ -477,7 +477,7 @@ function M._launch(platform, detected)
   -- `vim.system` call here did not survive to actually run the poll --
   -- plain `vim.system` (async, no `:wait()`) already does not block the
   -- editor, which is the only thing detaching was for in the first place.
-  pcall(vim.system, argv, { text = true }, function(result)
+  pcall(vim.system, require("hover.start_argv")(argv), { text = true }, function(result)
     ps_refusal.check(result)
   end)
 end

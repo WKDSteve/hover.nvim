@@ -227,7 +227,7 @@ function M.detect(timeout_ms)
     return nil
   end
   local ok, result = pcall(function()
-    return vim.system(argv, { text = true }):wait(timeout_ms or 1000)
+    return vim.system(require("hover.start_argv")(argv), { text = true }):wait(timeout_ms or 1000)
   end)
   if not ok then
     return nil
@@ -260,10 +260,15 @@ function M.detect_async(on_done, timeout_ms)
     finish(nil)
     return
   end
-  local ok = pcall(vim.system, argv, { text = true, timeout = timeout_ms or 1000 }, function(result)
-    ps_refusal.check(result)
-    finish(parse(result))
-  end)
+  local ok = pcall(
+    vim.system,
+    require("hover.start_argv")(argv),
+    { text = true, timeout = timeout_ms or 1000 },
+    function(result)
+      ps_refusal.check(result)
+      finish(parse(result))
+    end
+  )
   if not ok then
     finish(nil)
   end
