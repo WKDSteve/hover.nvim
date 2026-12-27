@@ -307,6 +307,28 @@ describe("hover.classify, resolving and stat'ing a local path", function()
     assert.equals(vim.fs.normalize(root .. "/C#.md"), t.path)
   end)
 
+  it("takes the file under the name as written before what the name expands to", function()
+    vim.env.HOVER_SPEC_VAR = "elsewhere"
+    vim.fn.writefile({ "1" }, root .. "/$HOVER_SPEC_VAR.md")
+    vim.fn.mkdir(root .. "/$HOVER_SPEC_VAR", "p")
+    vim.fn.writefile({ "1" }, root .. "/$HOVER_SPEC_VAR/beside.md")
+
+    local t = classify.classify("$HOVER_SPEC_VAR.md", root .. "/reader.md")
+    assert.equals("markdown", t.type)
+    assert.equals(root:gsub("\\", "/") .. "/$HOVER_SPEC_VAR.md", t.path)
+
+    -- the folder of the document is never expanded
+    t = classify.classify("beside.md", root .. "/$HOVER_SPEC_VAR/reader.md")
+    assert.equals("markdown", t.type)
+
+    -- and a variable still stands for its value where no file has that name
+    vim.env.HOVER_SPEC_VAR = "sub"
+    t = classify.classify("$HOVER_SPEC_VAR/doc.md", root .. "/reader.md")
+    assert.equals("markdown", t.type)
+    assert.equals(vim.fs.normalize(root .. "/sub/doc.md"), t.path)
+    vim.env.HOVER_SPEC_VAR = nil
+  end)
+
   it("resolves a path with a trailing bare # (empty anchor) rather than raising", function()
     local t = classify.classify("x#", root .. "/reader.md")
     assert.equals("missing", t.type)

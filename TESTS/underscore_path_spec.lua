@@ -39,6 +39,18 @@ describe("bare_path.under_cursor, underscores", function()
     return src and src.target or nil
   end
 
+  it("finds a file whose name reads like a variable that is set", function()
+    vim.env.HOVER_SPEC_VAR = "elsewhere"
+    vim.fn.writefile({ "x" }, root .. "/pkg/$HOVER_SPEC_VAR.tsx")
+    api.nvim_buf_set_lines(buf, 0, -1, false, { "see pkg/$HOVER_SPEC_VAR.tsx here" })
+    api.nvim_win_set_cursor(win, { 1, 6 })
+
+    local src = bare.under_cursor(buf, { missing = false })
+
+    vim.env.HOVER_SPEC_VAR = nil
+    assert.equals("pkg/$HOVER_SPEC_VAR.tsx", src and src.target or nil)
+  end)
+
   it("keeps the leading underscore of a file name", function()
     assert.equals("_config.yml", target("see _config.yml here", "_config"))
     assert.equals("pkg/__init__.py", target("see pkg/__init__.py here", "pkg"))

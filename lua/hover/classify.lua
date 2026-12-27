@@ -49,21 +49,25 @@ end
 --- editor's cwd, which is where a naive `fnamemodify(":p")` would put it.
 ---@param target string
 ---@param source_path string|nil
+---@param as_written? boolean take the `$name` and `%name%` in it for letters of the name
 ---@return string path
 ---@return string|nil joined A relative one as it was put together, before `..` is resolved
 ---@return string|nil base
-local function resolve_path(target, source_path)
+local function resolve_path(target, source_path, as_written)
   -- expand_path, not vim.fn.expand (SEC-34): `target` is a markdown link
   -- target parsed out of the document, not a Vim cmdline special.
-  local expanded = expand_path(target)
+  local expanded = as_written and target or expand_path(target)
+  -- `vim.fs.normalize` would expand `$name` once more, the folder of the
+  -- document included: a folder can be called `$id`.
+  local literal = { expand_env = false }
   if expanded:match("^/") or expanded:match("^%a:[\\/]") or expanded:match("^[\\/][\\/]") then
-    return vim.fs.normalize(expanded)
+    return vim.fs.normalize(expanded, literal)
   end
   local base = source_path and source_path ~= "" and vim.fs.dirname(source_path) or vim.fn.getcwd()
   -- Not `base .. "/" ..` when base ends in a separator (`/`, `C:/`): a leading
   -- `//` is what a network path looks like.
   local joined = (base:gsub("[\\/]+$", "")) .. "/" .. expanded
-  return vim.fs.normalize(joined), joined, base
+  return vim.fs.normalize(joined, literal), joined, base
 end
 
 local MODULE = "lib.nvim.fs.foreign_host"
@@ -219,11 +223,20 @@ end
 ---@param raw string The target as written, kept in `raw`.
 ---@param anchor string|nil
 ---@param source_path string|nil
+---@param as_written? boolean see `resolve_path`
 ---@return Hover.Target
-local function local_target(text, raw, anchor, source_path)
-  local path, joined, base = resolve_path(text, source_path)
+local function local_target(text, raw, anchor, source_path, as_written)
+  -- A file that is there under the very name (`$username.tsx`, `%TEMP%.md`)
+  -- is the one meant, whatever the name would expand to.
+  if not as_written and expand_path(text) ~= text then
+    local there = local_target(text, raw, anchor, source_path, true)
+    if there.type ~= "missing" then
+      return there
+    end
+  end
+  local path, joined, base = resolve_path(text, source_path, as_written)
   if
-    M.is_foreign(expand_path(text), source_path)
+    M.is_foreign(as_written and text or expand_path(text), source_path)
     or (joined and base and M.leaves_computer(joined, base))
   then
     return {

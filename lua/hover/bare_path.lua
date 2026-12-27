@@ -434,34 +434,45 @@ local function via_cfile(bufnr, cfile)
   -- cursor / from the buffer, not a Vim cmdline special.
   local expanded = expand_path(path)
 
+  local name = api.nvim_buf_get_name(bufnr)
+
   -- A network path is not followed from text under the cursor: the stat below
   -- is a synchronous SMB connection (`classify.is_network_path`).
-  if require("hover.classify").is_foreign(expanded, api.nvim_buf_get_name(bufnr)) then
-    return nil
-  end
-
-  -- Absolute already: hand it back untouched.
-  if expanded:match("^/") or expanded:match("^%a:[\\/]") or expanded:match("^[\\/][\\/]") then
-    if uv.fs_stat(expanded) then
-      return path, line, line_end
-    end
+  if require("hover.classify").is_foreign(expanded, name) then
     return nil
   end
 
   local bases = {}
-  local name = api.nvim_buf_get_name(bufnr)
   if name ~= "" then
     bases[#bases + 1] = vim.fs.dirname(name)
   end
   bases[#bases + 1] = uv.cwd()
 
-  for _, base in ipairs(bases) do
-    if base and base ~= "" then
-      local joined = base .. "/" .. expanded
-      if not require("hover.classify").leaves_computer(joined, base) and uv.fs_stat(joined) then
-        return path, line, line_end
+  ---@param candidate string
+  ---@return boolean
+  local function there(candidate)
+    -- Absolute already: looked at as it is.
+    if candidate:match("^/") or candidate:match("^%a:[\\/]") or candidate:match("^[\\/][\\/]") then
+      return uv.fs_stat(candidate) ~= nil
+    end
+    for _, base in ipairs(bases) do
+      if base and base ~= "" then
+        local joined = base .. "/" .. candidate
+        if not require("hover.classify").leaves_computer(joined, base) and uv.fs_stat(joined) then
+          return true
+        end
       end
     end
+    return false
+  end
+
+  -- The name as written too: a file can be called `$username.tsx`, which
+  -- `classify` then takes before the expansion, like this.
+  if
+    there(expanded)
+    or (expanded ~= path and not require("hover.classify").is_foreign(path, name) and there(path))
+  then
+    return path, line, line_end
   end
   return nil
 end

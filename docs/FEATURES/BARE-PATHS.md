@@ -43,6 +43,10 @@ normally the moment something of that name is on disk. The rules only decide
 whether *absence* is worth asserting, and `:Hover paths missing off` turns the
 class off entirely.
 
+A name that reads like a variable (`routes/$user.tsx`, `%TEMP%.md`) is looked
+for as written first, and only where no file has that name is the variable
+expanded. A markdown link is read the same way.
+
 ## Where one is looked for
 
 Not everywhere in a source file. `paths.code = false` (the default) means bare
