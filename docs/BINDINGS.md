@@ -187,6 +187,15 @@ vim.keymap.set("n", "<C-u>", function() require("hover").scroll(-1) end)
 `scroll(delta)` and `dismiss()` both return `false` when there is no open
 hover, so either is safe to bind unconditionally.
 
+### Owned — buffer-local, in a window the reader is inside
+
+Not configurable. Each lives on the buffer of that one window and goes away with it.
+
+| Where | Key | Does |
+| --- | --- | --- |
+| the float, after `:Hover focus` (text hovers only) | `q`, `<Esc>` | go back to the window you came from; the float stays up until the next movement |
+| the split `:Hover open` (or `open_keys`) puts a commit in, when the plugin draws it itself instead of gopath.nvim | `q` | close the commit |
+
 ### Owned — buffer-local, inside the `:Hover dashboard` board
 
 Not borrowed and not global: these live on the board's own scratch buffer and
