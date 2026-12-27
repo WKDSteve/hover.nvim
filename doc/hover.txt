@@ -202,7 +202,9 @@ toggles. >
                                          to media.nvim's configured
                                          player, a path to the system
                                          default app, an address to the
-                                         browser
+                                         browser. A commit split the plugin
+                                         draws itself (not gopath.nvim's)
+                                         closes with q
   :Hover copy                            copy what the float shows: its
                                          lines into the registers, or the
                                          picture on screen as a file, its
