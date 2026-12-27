@@ -169,6 +169,44 @@ describe("hover.persist", function()
       assert.is_true(vim.tbl_get(stored(), "office", "convert"))
     end)
 
+    it("reads and writes while it holds the lock of the stored file", function()
+      another()
+      require("lib.nvim.cache.disk").save("hover/status", { links = {} }, { dir = dir })
+      switches.set("office", true, { silent = true })
+
+      local saved_lock = package.loaded["lib.nvim.fs.with_lock"]
+      local locked
+      package.loaded["lib.nvim.fs.with_lock"] = function(path, fn)
+        locked = path
+        -- the one that held the lock before wrote its toggle
+        require("lib.nvim.cache.disk").save(
+          "hover/status",
+          { links = { web = true } },
+          { dir = dir }
+        )
+        fn()
+      end
+      persist.save({ dir = dir })
+      package.loaded["lib.nvim.fs.with_lock"] = saved_lock
+
+      assert.equals(1, vim.fn.filereadable(locked))
+      assert.is_true(vim.tbl_get(stored(), "links", "web"))
+      assert.is_true(vim.tbl_get(stored(), "office", "convert"))
+    end)
+
+    it("writes without the lock where it cannot be had", function()
+      another()
+      switches.set("web", true, { silent = true })
+      local saved_lock = package.loaded["lib.nvim.fs.with_lock"]
+      package.loaded["lib.nvim.fs.with_lock"] = function()
+        return nil, "locked"
+      end
+      persist.save({ dir = dir })
+      package.loaded["lib.nvim.fs.with_lock"] = saved_lock
+
+      assert.is_true(vim.tbl_get(stored(), "links", "web"))
+    end)
+
     it("keeps what another stored for every type when one type is toggled here", function()
       another()
       require("lib.nvim.cache.disk").save("hover/status", { auto_hover = false }, { dir = dir })

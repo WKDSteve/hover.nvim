@@ -59,7 +59,9 @@
 --- **Only what this session toggled goes over what is on disk.** Several
 --- Neovims share the one file, and the last to close would otherwise write
 --- back what it read at its start -- or nothing, where it read nothing --
---- over what another one has stored since.
+--- over what another one has stored since. Reading and writing happen under
+--- the file's lock (`lib.nvim.fs.with_lock`), so that two that close at the
+--- same moment do not both start from the old text.
 ---
 --- Stored through `lib.nvim.cache.disk`, `pcall`-guarded like every other
 --- reach into lib.nvim's optional surface (`hover.status_view`'s UI kit,
@@ -315,16 +317,10 @@ end
 --- session toggled, over what is stored now (another Neovim may have written
 --- since this one started). A session that toggled nothing leaves a stored
 --- state alone. With none there, the whole snapshot is written.
----@param opts? { dir?: string } # `dir` override, for the test suite.
+---@param d table `lib.nvim.cache.disk`
+---@param opts? { dir?: string }
 ---@return nil
-function M.save(opts)
-  if require("hover.config").get().persist ~= true then
-    return
-  end
-  local d = disk()
-  if not d then
-    return
-  end
+local function merge_into_stored(d, opts)
   local stored = d.load(NAMESPACE, opts)
   if type(stored) ~= "table" then
     d.save(NAMESPACE, M.snapshot(), opts)
@@ -346,6 +342,35 @@ function M.save(opts)
     kept.auto_hover = types
   end
   d.save(NAMESPACE, vim.tbl_deep_extend("force", kept, mine), opts)
+end
+
+--- `merge_into_stored`, while no other Neovim does the same. A lock that cannot
+--- be had (an older lib.nvim, a holder that never lets go) does not cost this
+--- session its toggles: then it writes without.
+---@param opts? { dir?: string } # `dir` override, for the test suite.
+---@return nil
+function M.save(opts)
+  if require("hover.config").get().persist ~= true then
+    return
+  end
+  local d = disk()
+  if not d then
+    return
+  end
+  local ran = false
+  local function merge()
+    ran = true
+    merge_into_stored(d, opts)
+  end
+  local ok, with_lock = pcall(require, "lib.nvim.fs.with_lock")
+  if ok then
+    -- the file `lib.nvim.cache.disk` keeps the namespace in
+    local dir = (opts and opts.dir) or (vim.fn.stdpath("cache") .. "/lib.nvim/cache")
+    with_lock(dir .. "/" .. NAMESPACE .. ".json", merge)
+  end
+  if not ran then
+    merge()
+  end
 end
 
 --- Load the last session's snapshot over the merged configuration, when
