@@ -379,6 +379,24 @@ volume switch but not this one, because a veto a keypress can defeat is not a ve
 are `image`, `pdf`, `office`, `video`, `markdown`, `file`, `directory`, `url`,
 `anchor`, `missing` and `git`, plus `position` for a plugin answering about the *place* the cursor is in.
 
+Written as a table (`{ file = true }`), each entry is one key of its own and the others keep
+their default:
+
+| Option | Default | The automatic trigger opens a float for |
+| --- | --- | --- |
+| `auto_hover.image` | `true` | a picture |
+| `auto_hover.pdf` | `true` | a PDF |
+| `auto_hover.git` | `true` | a commit id (`git.auto` decides whether git is asked at all) |
+| `auto_hover.office` | `false` | an office document |
+| `auto_hover.video` | `false` | a video |
+| `auto_hover.markdown` | `false` | a markdown file |
+| `auto_hover.file` | `false` | any other file |
+| `auto_hover.directory` | `false` | a folder |
+| `auto_hover.url` | `false` | an http(s) link (`links.web` must be on too) |
+| `auto_hover.anchor` | `false` | a `#heading` link into the current document |
+| `auto_hover.missing` | `false` | a target that resolves to nothing. A pinned file that has gone is asked about as its own type |
+| `auto_hover.position` | `false` | a plugin's preview of the place the cursor is in (`positions` must be on too) |
+
 ```lua
 require("hover").setup({
   auto_hover = { "image", "pdf", "git" }, -- the default
