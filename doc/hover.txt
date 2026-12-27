@@ -13,6 +13,7 @@ CONTENTS                                                       *hover-contents*
   8. Bare paths ...................... |hover-bare-paths|
   9. Configuration ................... |hover-config|
  10. API ............................. |hover-api|
+     Playing a video ................. |hover-video-play|
  11. Registry ........................ |hover-registry|
  12. Health .......................... |hover-health|
 
@@ -77,6 +78,13 @@ the hover falls back to without it (-): >
                    on `:Hover show`, or by itself with `position` in
                    `auto_hover` (|hover-auto-hover|)
                  - nothing is added
+
+  open.nvim      + `gf` and `:Hover open` hand a file or an address to its
+                   handlers
+                 - the system's default application or browser
+
+  ui.nvim        + the board of `:Hover dashboard`
+                 - the same report as a message
 <
 Without any of them you still get file heads, directory listings, image and
 PDF metadata, the binary badge, the "does not exist" answer, and -- once
@@ -958,6 +966,22 @@ hover.pin({on})                           Keep this float on screen while the
                                           cursor goes elsewhere; omitted, it
                                           toggles. While pinned the trigger
                                           opens nothing. Returns the state.
+                                       *hover.pinned()* *hover.is_enabled()*
+hover.pinned()                            Whether the open hover is pinned.
+hover.is_enabled()                        False only in mode "off".
+                                        *hover.git_fetch()* *hover.attach()*
+hover.git_fetch()                         As `gF`: fetch the commit the open
+                                          hover says is missing. Returns
+                                          whether it started.
+hover.attach({bufnr})                     Install the autocmds for one buffer;
+                                          |hover.enable()| normally does.
+                               *hover.play_toggle()* *hover.play_step()*
+                                                         *hover.play_seek()*
+hover.play_toggle()                       Play or pause the video, as <CR>.
+hover.play_step({delta})                  {delta} frames of an inline run, as
+                                          . and ,
+hover.play_seek({direction})              1 or -1 times `video.seek_seconds`,
+                                          as <Right> and <Left>.
                                                              *hover.set_mode()*
 hover.set_mode({mode})                    "auto" | "manual" | "off". Returns
                                           the mode, or nil plus a message.
