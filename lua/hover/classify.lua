@@ -2,8 +2,9 @@
 ---@brief Decide what kind of thing a link target points at.
 ---@description
 --- Pure classification: target string (+ the document it was found in) in,
---- a `Hover.Target` out. No I/O beyond a single `uv.fs_stat` to tell
---- "exists" from "missing", and no preview work — that is
+--- a `Hover.Target` out. No I/O beyond one `uv.fs_stat` to tell "exists" from
+--- "missing" (a name that is not there is asked about in its other readings
+--- too), and no preview work — that is
 --- `hover.preview`'s job.
 ---
 --- Ordering matters: anchors and URLs are decided by *shape* before
@@ -208,6 +209,35 @@ local function normalize_url(url)
   return url
 end
 
+---@internal
+--- What `text` names as a path, read from the document at `source_path`.
+---
+--- A network path *written in the document* is not followed. A relative link
+--- in a document that itself lives on a share resolves onto that share, and
+--- the connection is already there: that is the reader's own place.
+---@param text string The path part of the target.
+---@param raw string The target as written, kept in `raw`.
+---@param anchor string|nil
+---@param source_path string|nil
+---@return Hover.Target
+local function local_target(text, raw, anchor, source_path)
+  local path, joined, base = resolve_path(text, source_path)
+  if
+    M.is_foreign(expand_path(text), source_path)
+    or (joined and base and M.leaves_computer(joined, base))
+  then
+    return {
+      type = "missing",
+      raw = raw,
+      path = path,
+      anchor = anchor,
+      reason = "network, device and pipe paths are not previewed",
+      refused = true,
+    }
+  end
+  return M.file(path, raw, anchor)
+end
+
 --- Classify a link target.
 ---@param target string Raw target as `link_scan` reported it.
 ---@param source_path string|nil Absolute path of the document the link lives in.
@@ -249,24 +279,30 @@ function M.classify(target, source_path, filetype)
     path_part = raw
   end
 
-  -- A network path *written in the document* is not followed. A relative link
-  -- in a document that itself lives on a share resolves onto that share, and
-  -- the connection is already there: that is the reader's own place.
-  local path, joined, base = resolve_path(path_part, source_path)
-  if
-    M.is_foreign(expand_path(path_part), source_path)
-    or (joined and base and M.leaves_computer(joined, base))
-  then
-    return {
-      type = "missing",
-      raw = raw,
-      path = path,
-      anchor = anchor,
-      reason = "network, device and pipe paths are not previewed",
-      refused = true,
-    }
+  local found = local_target(path_part, raw, anchor, source_path)
+  if not anchor or found.type ~= "missing" or found.refused then
+    return found
   end
-  return M.file(path, raw, anchor)
+
+  -- `#` is also a character of file names (`C#.md`, `notes #2.txt`): where the
+  -- text before it names nothing, the name is read up to a later `#`, or whole.
+  local from = #path_part + 2
+  while true do
+    local at = raw:find("#", from, true)
+    local longer = local_target(
+      at and raw:sub(1, at - 1) or raw,
+      raw,
+      at and raw:sub(at + 1) or nil,
+      source_path
+    )
+    if longer.type ~= "missing" then
+      return longer
+    end
+    if not at then
+      return found
+    end
+    from = at + 1
+  end
 end
 
 --- What a file with this extension is, as a target type: `image`, `pdf`,

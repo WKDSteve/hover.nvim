@@ -19,7 +19,7 @@ generated and gitignored, so it is not in the checkout — run it when you want 
 | `hover.status_view` | `:Hover dashboard` as a board: every switch, its state, and the command that acts on it |
 | `hover.cache` | The LRU of built previews, the rule about dropping it, and the registry a previewer with a store of its own hooks into so a switch drops that too |
 | `hover.registry` | Plugin sources, previews and position previews |
-| `hover.classify` | Target string → typed target. Pure, no I/O beyond one `fs_stat` |
+| `hover.classify` | Target string → typed target. Pure, no I/O beyond `fs_stat` |
 | `hover.formats` | What an extension names, and whether it is convertible |
 | `hover.bare_path` | Paths with no link syntax; asks gopath.nvim when present |
 | `hover.bare_git` | A commit id under the cursor, `repo@id` included — shape only, no process |

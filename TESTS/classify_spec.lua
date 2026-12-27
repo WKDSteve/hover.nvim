@@ -288,6 +288,25 @@ describe("hover.classify, resolving and stat'ing a local path", function()
     assert.equals(vim.fs.normalize(root .. "/sub/doc.md"), t.path)
   end)
 
+  it("reads a # that belongs to the file name as part of it", function()
+    vim.fn.writefile({ "1" }, root .. "/C#.md")
+    vim.fn.writefile({ "1" }, root .. "/notes #2.txt")
+
+    local t = classify.classify("C#.md", root .. "/reader.md")
+    assert.equals("markdown", t.type)
+    assert.equals(vim.fs.normalize(root .. "/C#.md"), t.path)
+    assert.is_nil(t.anchor)
+
+    t = classify.classify("notes #2.txt", root .. "/reader.md")
+    assert.equals("file", t.type)
+    assert.equals(vim.fs.normalize(root .. "/notes #2.txt"), t.path)
+
+    t = classify.classify("C#.md#Intro", root .. "/reader.md")
+    assert.equals("markdown", t.type)
+    assert.equals("Intro", t.anchor)
+    assert.equals(vim.fs.normalize(root .. "/C#.md"), t.path)
+  end)
+
   it("resolves a path with a trailing bare # (empty anchor) rather than raising", function()
     local t = classify.classify("x#", root .. "/reader.md")
     assert.equals("missing", t.type)
