@@ -42,7 +42,7 @@ local uv = vim.uv or vim.loop
 
 ---@type table<string, string> Downloaded documents, keyed by URL and length.
 local _pdfs = {}
----@type table<string, boolean> Downloads in flight, keyed the same way.
+---@type table<string, Hover.Waiter[]> Downloads in flight, keyed the same way: who waits for each.
 local _running = {}
 ---@type boolean Whether this session has already swept the cache directory.
 local _swept = false
@@ -337,7 +337,9 @@ function M.preview(target, response, opts, on_result)
   -- A download for this exact document is already running. Without this, every
   -- `CursorHold` while it runs would start another: a `pending` result is
   -- never cached, so the request arrives here again each time.
-  if _running[key] then
+  local waiters = _running[key]
+  if waiters then
+    waiters[#waiters + 1] = { target = target, opts = opts, on_result = on_result }
     return say(target, "downloading the document…", true)
   end
 
@@ -353,7 +355,8 @@ function M.preview(target, response, opts, on_result)
   -- this Neovim or another one -- and an unfinished file there counts as the
   -- rest of a broken session, which is removed.
   local part = ("%s.%d.part.pdf"):format(out:sub(1, -5), uv.os_getpid())
-  _running[key] = true
+  waiters = { { target = target, opts = opts, on_result = on_result } }
+  _running[key] = waiters
 
   -- **`-o`, and no `text = true` anywhere near it.** The bytes go from curl to
   -- the file without passing through Lua, which is the entire reason this is a
@@ -399,13 +402,19 @@ function M.preview(target, response, opts, on_result)
     vim.schedule(function()
       _running[key] = nil
 
+      local serve = require("hover.waiters").serve
+      local function refuse(note)
+        serve(waiters, function(asked, _, done)
+          done(say(asked, note))
+        end)
+      end
       if not uv.fs_stat(part) then
-        on_result(say(target, "(the document did not download)"))
+        refuse("(the document did not download)")
         return
       end
       if not looks_complete(part) then
         pcall(os.remove, part)
-        on_result(say(target, "(the download is not a complete PDF -- truncated, or not one)"))
+        refuse("(the download is not a complete PDF -- truncated, or not one)")
         return
       end
 
@@ -413,11 +422,12 @@ function M.preview(target, response, opts, on_result)
       -- leaves the document where it is, which is as good for this session.
       local got = uv.fs_rename(part, out) and out or part
       _pdfs[key] = got
-      local content = page_of(target, got, opts, on_result)
-      -- `page_of` answers at once when the page was already rasterized and
-      -- hands back a placeholder otherwise. Either is worth showing: by now
-      -- the reader has waited through a download.
-      on_result(content)
+      serve(waiters, function(asked, asked_opts, done)
+        -- `page_of` answers at once when the page was already rasterized and
+        -- hands back a placeholder otherwise. Either is worth showing: by now
+        -- the reader has waited through a download.
+        done(page_of(asked, got, asked_opts, done))
+      end)
     end)
   end)
 

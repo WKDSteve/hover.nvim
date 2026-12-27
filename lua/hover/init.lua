@@ -1937,16 +1937,12 @@ function M.show(opts)
   -- An earlier version of this fix (still 2026-09-19) instead set a `pending`
   -- flag on `_open` and returned early while it was set, skipping `build()`
   -- entirely for a same-target re-trigger. That flag turned out to have no
-  -- reliable place to clear: `office.lua`/`webpdf.lua`/`shot.lua` each dedup
-  -- their own in-flight request on a single boolean, not a waiter list, so a
-  -- second call made while the first is still running gets back a synchronous
-  -- placeholder and its `on_result` is simply never invoked -- orphaned, same
-  -- as the bug this was fixing, just one level down. The same is true for
-  -- `opts.force` (which deliberately bypassed the flag) and for a target
-  -- whose build legitimately/terminally resolves to `nil` (an anchor no
-  -- plugin claimed, a failed crop). Every one of those left the flag stuck
-  -- `true` forever, which then made *every later* trigger on that target a
-  -- silent no-op -- worse than the original bug, and permanent rather than
+  -- reliable place to clear: a build does not always call back. `opts.force`
+  -- deliberately bypassed the flag, and a build can legitimately/terminally
+  -- resolve to `nil` (an anchor no plugin claimed, a failed crop). Every such
+  -- case left the flag stuck `true` forever, which then made *every later*
+  -- trigger on that target a silent no-op -- worse than the original bug, and
+  -- permanent rather than
   -- "until you leave and come back". A generation number has no such stuck
   -- state: it either matches or it does not, there is nothing to leak.
   -- A position hover has no `target`: whatever follows it is a new one.

@@ -352,6 +352,31 @@ describe("a PDF link asked about again while it downloads", function()
     assert.is_not_nil(webpdf.cached(target), "the finished download was not kept")
   end)
 
+  it("answers everyone who asked while it was downloading", function()
+    local answers = {}
+    local function ask_and_record(n)
+      webpdf.preview(
+        target,
+        response({ ["content-type"] = "application/pdf", ["content-length"] = "1000" }),
+        { url_pdf_max_bytes = 25000000 },
+        function(content)
+          answers[n] = table.concat(content.lines, "\n")
+        end
+      )
+    end
+
+    ask_and_record(1)
+    ask_and_record(2)
+    write(out, "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")
+    exit({ code = 0 })
+    vim.wait(1000, function()
+      return answers[2] ~= nil
+    end, 10)
+
+    assert.equals("PDF PAGE", answers[2], "the second caller was never answered")
+    assert.equals("PDF PAGE", answers[1], "the first caller lost its answer")
+  end)
+
   it("does not let another session take the unfinished file for a broken one", function()
     ask()
     write(out, "%PDF-1.4\nhalf of it")

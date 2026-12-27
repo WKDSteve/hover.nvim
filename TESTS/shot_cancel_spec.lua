@@ -70,4 +70,38 @@ describe("hover.preview.shot, a render replacing another", function()
     ask(c)
     assert.is_true(runs[2].killed, "the render in flight could no longer be stopped")
   end)
+
+  it("answers everyone who asked for the page while it rendered", function()
+    for _, requested in ipairs({ true, false }) do
+      shot.reset()
+      runs = {}
+      local url = ("https://d.example/%s-%s"):format(stamp, tostring(requested))
+      local answers = {}
+      for n = 1, 2 do
+        shot.preview({ type = "url", raw = url, url = url }, {
+          requested = requested,
+          shot_delay_ms = 20,
+          shot_command = "no-such-browser",
+          shot_cache_days = 0,
+        }, function(content)
+          answers[n] = content.lines[1]
+        end)
+      end
+      vim.wait(1000, function()
+        return runs[1] ~= nil
+      end)
+
+      assert.equals(1, #runs)
+      settle(runs[1])
+
+      assert.is_truthy(
+        (answers[2] or ""):find("did not render", 1, true),
+        "the second caller was never answered"
+      )
+      assert.is_truthy(
+        (answers[1] or ""):find("did not render", 1, true),
+        "the first caller lost its answer"
+      )
+    end
+  end)
 end)

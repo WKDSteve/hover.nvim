@@ -47,7 +47,7 @@ local uv = vim.uv or vim.loop
 
 ---@type table<string, string> Converted PDFs, keyed by source path + mtime.
 local _pdfs = {}
----@type table<string, boolean> Conversions in flight, keyed the same way.
+---@type table<string, Hover.Waiter[]> Conversions in flight, keyed the same way: who waits for each.
 local _running = {}
 ---@type boolean Whether this session has already swept the cache directory.
 local _swept = false
@@ -195,7 +195,9 @@ function M.preview(target, opts, on_result)
   -- every `CursorHold` while LibreOffice starts would start another one:
   -- the hover's own cache never holds a `pending` result, so the request
   -- arrives here again each time.
-  if _running[key] then
+  local waiters = _running[key]
+  if waiters then
+    waiters[#waiters + 1] = { target = target, opts = opts, on_result = on_result }
     return vim.tbl_extend("force", badge(target, "converting to PDF…"), { pending = true })
   end
 
@@ -239,7 +241,8 @@ function M.preview(target, opts, on_result)
   end
 
   local output = output_path(target.path, key)
-  _running[key] = true
+  waiters = { { target = target, opts = opts, on_result = on_result } }
+  _running[key] = waiters
 
   -- `pcall`: a call into pdfport is a system boundary (`ERR-01`), and this
   -- one mutates `_running` before it runs -- a raise here must not leave
@@ -263,17 +266,20 @@ function M.preview(target, opts, on_result)
 
         if type(result) ~= "table" or result.status ~= "ok" or not result.path then
           local err = (type(result) == "table" and result.error) or "unknown error"
-          on_result(badge(target, "(conversion failed: " .. err .. ")"))
+          require("hover.waiters").serve(waiters, function(asked, _, done)
+            done(badge(asked, "(conversion failed: " .. err .. ")"))
+          end)
           return
         end
 
         remember(key, result.path)
-        local content = page_of(target, result.path, opts, on_result)
-        -- `page_of` answers immediately when the page was already rasterized,
-        -- and hands back a placeholder otherwise. Either is worth showing: by
-        -- now the reader has waited through a LibreOffice start and silence
-        -- would read as breakage.
-        on_result(content)
+        require("hover.waiters").serve(waiters, function(asked, asked_opts, done)
+          -- `page_of` answers immediately when the page was already rasterized,
+          -- and hands back a placeholder otherwise. Either is worth showing: by
+          -- now the reader has waited through a LibreOffice start and silence
+          -- would read as breakage.
+          done(page_of(asked, result.path, asked_opts, done))
+        end)
       end)
     end,
   })

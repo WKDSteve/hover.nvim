@@ -48,9 +48,9 @@ local uv = vim.uv or vim.loop
 
 ---@type table<string, string> Rendered pages, keyed by URL and geometry.
 local _shots = {}
----@type { key: string, handle: table }|nil The one render allowed to be running.
+---@type { key: string, handle: table, waiters: Hover.Waiter[] }|nil The one render allowed to be running.
 local _running = nil
----@type { key: string, timer: any }|nil A start the trigger has not committed to yet.
+---@type { key: string, timer: any, waiters: Hover.Waiter[] }|nil A start the trigger has not committed to yet.
 local _pending = nil
 ---@type boolean Whether this session has already swept the cache directory.
 local _swept = false
@@ -373,22 +373,28 @@ local function argv(browser, url, out, opts)
 end
 
 ---@internal
---- Run the browser for one page, and report through `on_result`.
----@param target Hover.Target
+--- Run the browser for one page, and report to everybody in `waiters`.
 ---@param url string
 ---@param key string
----@param opts Hover.PreviewOpts
----@param on_result fun(content: Hover.Content): nil
+---@param opts Hover.PreviewOpts The first asker's: what the key covers is the same for all of them.
+---@param waiters Hover.Waiter[] Grows while the browser runs.
 ---@return nil
-local function render(target, url, key, opts, on_result)
+local function render(url, key, opts, waiters)
+  local serve = require("hover.waiters").serve
+  local function refuse(note)
+    serve(waiters, function(asked, _, done)
+      done(say(asked, note))
+    end)
+  end
+
   local browser = M.browser(opts.shot_command)
   if not browser then
-    on_result(say(target, "(no headless browser found -- see :checkhealth hover)"))
+    refuse("(no headless browser found -- see :checkhealth hover)")
     return
   end
 
   local out = output_path(url, key)
-  local mine = { key = key }
+  local mine = { key = key, waiters = waiters }
   local ok_spawn, handle = pcall(vim.system, argv(browser, url, out, opts), {
     text = false,
     timeout = opts.shot_timeout_ms or 20000,
@@ -408,20 +414,21 @@ local function render(target, url, key, opts, on_result)
         -- The browser's own exit code is unhelpfully cheerful about a page
         -- that never loaded, so the file is the verdict: either there is a
         -- picture or there is not.
-        on_result(say(target, "(the page did not render -- it may be slower than the timeout)"))
+        refuse("(the page did not render -- it may be slower than the timeout)")
         return
       end
       _shots[key] = out
-      local content = picture_of(out, opts, on_result)
-      -- `picture_of` answers at once for a picture that needs no crop, and
-      -- hands back a placeholder otherwise. Either is worth showing: by now
-      -- the reader has waited through a browser start.
-      on_result(content)
+      serve(waiters, function(_, asked_opts, done)
+        -- `picture_of` answers at once for a picture that needs no crop, and
+        -- hands back a placeholder otherwise. Either is worth showing: by now
+        -- the reader has waited through a browser start.
+        done(picture_of(out, asked_opts, done))
+      end)
     end)
   end)
 
   if not ok_spawn then
-    on_result(say(target, "(the browser would not start)"))
+    refuse("(the browser would not start)")
     return
   end
   mine.handle = handle
@@ -472,10 +479,11 @@ function M.preview(target, opts, on_result)
   -- Already rendering this exact page. Without this, every `CursorHold` while
   -- the browser runs would start another one: a `pending` result is never
   -- cached, so the request arrives here again each time.
-  if _running and _running.key == key then
-    return say(target, "rendering the page…", true)
-  end
-  if _pending and _pending.key == key then
+  local underway = (_running and _running.key == key and _running)
+    or (_pending and _pending.key == key and _pending)
+  if underway then
+    underway.waiters[#underway.waiters + 1] =
+      { target = target, opts = opts, on_result = on_result }
     return say(target, "rendering the page…", true)
   end
 
@@ -492,8 +500,9 @@ function M.preview(target, opts, on_result)
   sweep(opts.shot_cache_days)
 
   local delay = opts.requested and 0 or math.max(0, opts.shot_delay_ms or 1000)
+  local waiters = { { target = target, opts = opts, on_result = on_result } }
   if delay == 0 then
-    render(target, url, key, opts, on_result)
+    render(url, key, opts, waiters)
   else
     -- The trigger has not committed yet. `delay_ms` is a quarter of a second
     -- -- the right wait for a free preview and the wrong one for 0.7 s of
@@ -502,9 +511,9 @@ function M.preview(target, opts, on_result)
     -- nothing.
     local timer = vim.defer_fn(function()
       _pending = nil
-      render(target, url, key, opts, on_result)
+      render(url, key, opts, waiters)
     end, delay)
-    _pending = { key = key, timer = timer }
+    _pending = { key = key, timer = timer, waiters = waiters }
   end
 
   return say(target, "rendering the page…", true)

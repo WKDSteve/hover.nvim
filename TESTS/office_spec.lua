@@ -262,6 +262,45 @@ describe("hover.preview.office.preview", function()
     assert.is_truthy(table.concat(second.lines, "\n"):find("converting to PDF", 1, true))
   end)
 
+  it("answers the one who asked while it was converting, not only the first", function()
+    local path = write_doc(root, "report.docx")
+    local target = { type = "office", raw = path, path = path, ext = "docx", size = 1 }
+    local finish
+    package.loaded["pdfport"] = {
+      can_create = function()
+        return true
+      end,
+      create = function(spec)
+        finish = function()
+          vim.fn.writefile({ "%PDF-1.4 fixture" }, spec.output)
+          spec.__callback({ status = "ok", path = spec.output })
+        end
+      end,
+    }
+
+    local answers = {}
+    local function ask(n)
+      office.preview(target, { office_convert = true }, function(content)
+        answers[n] = table.concat(content.lines, "\n")
+      end)
+    end
+    ask(1)
+    ask(2)
+    finish()
+    vim.wait(500, function()
+      return answers[2] ~= nil
+    end, 10)
+
+    assert.is_truthy(
+      (answers[2] or ""):find("PDF PAGE", 1, true),
+      "the second caller was never answered"
+    )
+    assert.is_truthy(
+      (answers[1] or ""):find("PDF PAGE", 1, true),
+      "the first caller lost its answer"
+    )
+  end)
+
   it("serves the same document from the in-session cache without converting again", function()
     local path = write_doc(root, "report.docx")
     local target = { type = "office", raw = path, path = path, ext = "docx", size = 1 }
