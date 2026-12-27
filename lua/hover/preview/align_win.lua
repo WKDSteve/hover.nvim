@@ -449,10 +449,9 @@ function M._launch(platform, detected)
     content = script_linux(target)
   end
 
-  -- The cache directory does not exist on a fresh profile; create it, or the script is never written.
-  local cache = vim.fn.stdpath("cache")
-  pcall(vim.fn.mkdir, cache, "p")
-  local path = cache .. "/hover_align_video_window" .. ext
+  -- A name of its own: macOS and Linux have the target in the text of the script, so under a fixed
+  -- name a second launch moves the first window to its own place.
+  local path = vim.fn.tempname() .. ext
   local fd = io.open(path, "w")
   if not fd then
     return

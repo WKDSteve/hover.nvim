@@ -200,7 +200,7 @@ end
 --- cursor positions in ordinary source, 62% in a file whose comments are full
 --- of paths, 0% in prose with no parser. The second population is the one
 --- that made this worth building.
----@type { bufnr: integer, tick: integer, row: integer, col: integer, answer: boolean }|nil
+---@type { bufnr: integer, tick: integer, row: integer, col: integer, under: string, answer: boolean }|nil
 local _last = nil
 
 --- Whether a bare path may be looked for at this position.
@@ -223,6 +223,11 @@ function M.allows_path(bufnr, row, col)
     tick = got
   end
 
+  -- what else the answer depends on: the filetype (and with it the parser) and `paths.scope`
+  local under = tick
+      and (vim.bo[bufnr].filetype .. "\0" .. vim.inspect(require("hover.config").scope_families()))
+    or ""
+
   if
     _last
     and tick
@@ -230,13 +235,14 @@ function M.allows_path(bufnr, row, col)
     and _last.tick == tick
     and _last.row == row
     and _last.col == col
+    and _last.under == under
   then
     return _last.answer
   end
 
   local answer = M._decide(bufnr, row, col)
   if tick then
-    _last = { bufnr = bufnr, tick = tick, row = row, col = col, answer = answer }
+    _last = { bufnr = bufnr, tick = tick, row = row, col = col, under = under, answer = answer }
   end
   return answer
 end

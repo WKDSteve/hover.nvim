@@ -170,11 +170,9 @@ local function prepare()
     linux = script_linux,
   })[platform]()
 
-  -- The cache directory does not exist on a fresh profile (or in a sandboxed run); without it the
-  -- script could never be written and the answer would silently always be nil.
-  local cache = vim.fn.stdpath("cache")
-  pcall(vim.fn.mkdir, cache, "p")
-  local path = cache .. "/hover_detect_monitor" .. ext
+  -- A name of its own: under a fixed one, a second Neovim rewrites the script this one is about to
+  -- start. The folder of `tempname` goes away when Neovim ends.
+  local path = vim.fn.tempname() .. ext
   local fd = io.open(path, "w")
   if not fd then
     return nil
