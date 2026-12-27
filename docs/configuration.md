@@ -370,8 +370,8 @@ spec before anything loads — one setting rather than two that can disagree:
 That outranks anything a plugin configures: a host enabling its hover cannot override you
 switching the feature off, **including its keymaps**. An explicit request opens every
 volume switch but not this one, because a veto a keypress can defeat is not a veto.
-`vim.g.loaded_hover = true` goes one step further: `plugin/hover.lua` then registers no `:Hover`
-(an `enable()` call still does).
+`vim.g.loaded_hover = true`, set before the plugin loads, goes one step further and suppresses even
+the `:Hover` command: neither `plugin/hover.lua` nor an `enable()` call registers it.
 
 ## What opens by itself
 

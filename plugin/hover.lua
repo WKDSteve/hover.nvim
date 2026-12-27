@@ -8,10 +8,15 @@
 -- No autocmd, no keymap, no preview machinery: this file must stay cheap,
 -- because it runs at startup in every session whether or not the hover is
 -- ever used. `hover.bindings.usrcmds` only requires the composer.
+--
+-- `vim.g.loaded_hover` set by the user (before this file runs) means: no
+-- `:Hover` at all, not from here and not from `enable()`/`setup()`.
 if vim.g.loaded_hover then
   return
 end
 vim.g.loaded_hover = true
+-- `loaded_hover` alone cannot say who set it; this records that this file did.
+vim.g.hover_plugin_loaded = true
 
 pcall(function()
   require("hover.bindings.usrcmds").setup()

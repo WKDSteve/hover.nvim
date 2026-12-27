@@ -593,6 +593,10 @@ function M.setup()
   if _installed then
     return
   end
+  -- Set, but not by plugin/hover.lua: the user wants no `:Hover` command.
+  if vim.g.loaded_hover and not vim.g.hover_plugin_loaded then
+    return
+  end
   local ok, composer = pcall(require, "lib.nvim.bindings.usercmd.composer")
   if not ok or type(composer.verb) ~= "function" then
     return

@@ -349,7 +349,8 @@ Defined on demand with `default = true`, so a colorscheme still wins.
 | Variable | Effect |
 | --- | --- |
 | `vim.g.hover_disable` | `true` forces `mode = "off"`, outranking anything a plugin configured |
-| `vim.g.loaded_hover` | Set by `plugin/hover.lua`; set it yourself to keep that file from registering `:Hover` (`enable()` still registers it) |
+| `vim.g.loaded_hover` | Set by `plugin/hover.lua`; set it yourself, before the plugin loads, to suppress `:Hover` entirely (`enable()` and `setup()` then register no command either) |
+| `vim.g.hover_plugin_loaded` | Internal: `plugin/hover.lua` records that it was the one that set `loaded_hover` |
 
 `vim.g.hover_disable` is where a user says "not on this machine" from a plugin
 spec's `init`, before anything loads. `hover.set_mode()` keeps it in step, so
