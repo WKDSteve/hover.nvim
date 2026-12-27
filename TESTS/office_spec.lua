@@ -243,6 +243,25 @@ describe("hover.preview.office.preview", function()
     end
   )
 
+  it("does not show a half-written PDF while the conversion is still writing it", function()
+    local path = write_doc(root, "report.docx")
+    local target = { type = "office", raw = path, path = path, ext = "docx", size = 1 }
+    package.loaded["pdfport"] = {
+      can_create = function()
+        return true
+      end,
+      create = function(spec)
+        vim.fn.writefile({ "%PDF-1.4 half of it" }, spec.output)
+      end,
+    }
+
+    office.preview(target, { office_convert = true }, function() end)
+    local second = office.preview(target, { office_convert = true }, function() end)
+
+    assert.is_true(second.pending, "the unfinished file was served as the document")
+    assert.is_truthy(table.concat(second.lines, "\n"):find("converting to PDF", 1, true))
+  end)
+
   it("serves the same document from the in-session cache without converting again", function()
     local path = write_doc(root, "report.docx")
     local target = { type = "office", raw = path, path = path, ext = "docx", size = 1 }

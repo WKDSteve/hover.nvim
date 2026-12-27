@@ -282,3 +282,86 @@ describe("hover.preview.webpdf", function()
     assert.equals(0, bit.band(uv.fs_stat(root).mode, 63), "group or other can still read it")
   end)
 end)
+
+describe("a PDF link asked about again while it downloads", function()
+  local saved_system, saved_media, target, exit, out
+
+  local function ask()
+    return webpdf.preview(
+      target,
+      response({ ["content-type"] = "application/pdf", ["content-length"] = "1000" }),
+      { url_pdf_max_bytes = 25000000 },
+      function() end
+    )
+  end
+
+  local function write(path, body)
+    local fd = assert(io.open(path, "wb"))
+    fd:write(body)
+    fd:close()
+  end
+
+  before_each(function()
+    saved_system, saved_media = vim.system, package.loaded["hover.preview.media"]
+    package.loaded["hover.preview.media"] = {
+      pdf = function()
+        return { lines = { "PDF PAGE" } }
+      end,
+    }
+    local url = "https://busy.example.com/p-" .. vim.uv.hrtime() .. ".pdf"
+    target = { type = "url", raw = url, url = url }
+    exit, out = nil, nil
+    vim.system = function(argv, _, on_exit)
+      for i, arg in ipairs(argv) do
+        if arg == "-o" then
+          out = argv[i + 1]
+        end
+      end
+      exit = on_exit
+      return {}
+    end
+    webpdf.reset()
+  end)
+
+  after_each(function()
+    local cached = webpdf.cached(target)
+    if cached then
+      os.remove(cached)
+    end
+    if out then
+      os.remove(out)
+    end
+    webpdf.reset()
+    vim.system, package.loaded["hover.preview.media"] = saved_system, saved_media
+  end)
+
+  it("leaves the unfinished file of the running download alone", function()
+    ask()
+    write(out, "%PDF-1.4\nhalf of it")
+
+    local second = ask()
+
+    assert.is_true(second.pending)
+    assert.is_not_nil(vim.uv.fs_stat(out), "the file curl is writing was deleted")
+
+    write(out, "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")
+    exit({ code = 0 })
+    vim.wait(1000, function()
+      return webpdf.cached(target) ~= nil
+    end, 10)
+    assert.is_not_nil(webpdf.cached(target), "the finished download was not kept")
+  end)
+
+  it("does not let another session take the unfinished file for a broken one", function()
+    ask()
+    write(out, "%PDF-1.4\nhalf of it")
+
+    -- Another Neovim knows nothing of this one's downloads: only the disk.
+    local first_exit, part = exit, out
+    webpdf.reset()
+    ask()
+
+    assert.is_not_nil(vim.uv.fs_stat(part), "the file curl is writing was deleted")
+    assert.is_function(first_exit)
+  end)
+end)

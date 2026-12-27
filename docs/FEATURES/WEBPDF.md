@@ -35,8 +35,11 @@ a file `pdftoppm` will not open — and the failure would arrive looking like a
 broken renderer rather than like a mangled download, which is the worst shape a
 bug can have.
 
-So the document is downloaded again, with `curl -o` writing straight to the
-cache file. The bytes never pass through Lua as text.
+So the document is downloaded again, with `curl -o` writing straight to a
+file in the cache directory. The bytes never pass through Lua as text. That file
+takes the document's name only once it is whole: an unfinished one under that
+name would be deleted as a leftover by the next look at the link, in this
+Neovim or in another one.
 
 And because it *is* a second request, it is a switch. Everything in this plugin
 that costs a round trip is one.

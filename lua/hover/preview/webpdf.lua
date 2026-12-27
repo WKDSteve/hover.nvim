@@ -348,6 +348,11 @@ function M.preview(target, response, opts, on_result)
   sweep(opts.url_pdf_cache_days)
 
   local out = output_path(url, key)
+  -- curl writes beside it, and the file takes its name only once it is whole.
+  -- What is at `out` is looked at by the next question about this link -- in
+  -- this Neovim or another one -- and an unfinished file there counts as the
+  -- rest of a broken session, which is removed.
+  local part = ("%s.%d.part.pdf"):format(out:sub(1, -5), uv.os_getpid())
   _running[key] = true
 
   -- **`-o`, and no `text = true` anywhere near it.** The bytes go from curl to
@@ -377,7 +382,7 @@ function M.preview(target, response, opts, on_result)
     "-H",
     "Accept: application/pdf",
     "-o",
-    out,
+    part,
   }
   local credential = require("hover.auth").stdin(url)
   if credential then
@@ -394,20 +399,21 @@ function M.preview(target, response, opts, on_result)
     vim.schedule(function()
       _running[key] = nil
 
-      if not uv.fs_stat(out) then
+      if not uv.fs_stat(part) then
         on_result(say(target, "(the document did not download)"))
         return
       end
-      if not looks_complete(out) then
-        -- Left on disk it would be served from the cache for a week as a file
-        -- that cannot be opened.
-        pcall(os.remove, out)
+      if not looks_complete(part) then
+        pcall(os.remove, part)
         on_result(say(target, "(the download is not a complete PDF -- truncated, or not one)"))
         return
       end
 
-      _pdfs[key] = out
-      local content = page_of(target, out, opts, on_result)
+      -- A name that cannot be taken (another program holds the file there)
+      -- leaves the document where it is, which is as good for this session.
+      local got = uv.fs_rename(part, out) and out or part
+      _pdfs[key] = got
+      local content = page_of(target, got, opts, on_result)
       -- `page_of` answers at once when the page was already rasterized and
       -- hands back a placeholder otherwise. Either is worth showing: by now
       -- the reader has waited through a download.

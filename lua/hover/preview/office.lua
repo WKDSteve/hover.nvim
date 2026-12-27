@@ -191,6 +191,14 @@ function M.preview(target, opts, on_result)
     return badge(target, "(file vanished)")
   end
 
+  -- A conversion for this exact document is already running. Without this,
+  -- every `CursorHold` while LibreOffice starts would start another one:
+  -- the hover's own cache never holds a `pending` result, so the request
+  -- arrives here again each time.
+  if _running[key] then
+    return vim.tbl_extend("force", badge(target, "converting to PDF…"), { pending = true })
+  end
+
   -- Already converted, and the PDF is still on disk: straight into the PDF
   -- previewer, which may itself answer at once (page already rasterized) or
   -- go away and render.
@@ -219,14 +227,6 @@ function M.preview(target, opts, on_result)
   -- stale. Here rather than at startup, so a session that never hovers an
   -- office document never reads the directory at all.
   sweep(opts.office_cache_days)
-
-  -- A conversion for this exact document is already running. Without this,
-  -- every `CursorHold` while LibreOffice starts would start another one:
-  -- the hover's own cache never holds a `pending` result, so the request
-  -- arrives here again each time.
-  if _running[key] then
-    return vim.tbl_extend("force", badge(target, "converting to PDF…"), { pending = true })
-  end
 
   local ok_pdfport, pdfport = pcall(require, "pdfport")
   if not ok_pdfport or type(pdfport.create) ~= "function" then
