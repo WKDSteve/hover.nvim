@@ -1704,6 +1704,18 @@ local function underway(bufnr, at)
   return _open ~= nil and _open.late == true and float.win() ~= nil and same(_open)
 end
 
+---@internal
+--- Whether the mouse pointer still rests on the word it was on at `at`.
+---@param at Hover.Pointer
+---@return boolean
+local function rests_on(at)
+  local now = require("hover.pointer").under()
+  return now ~= nil
+    and now.win == at.win
+    and place_of(now.win, now.buf, now.row, now.col, true)
+      == place_of(at.win, at.buf, at.row, at.col, true)
+end
+
 --- Show the hover for the target under the cursor. No-op when there is none.
 ---@param opts? { force?: boolean, pointer?: Hover.Pointer } `force` ignores every volume switch; `pointer` asks about the character under the mouse instead.
 ---@return boolean shown
@@ -2044,7 +2056,11 @@ function M.show(opts)
     if not content and target.type == "git" and not opts.force and not gone(generation) then
       -- No commit after all, which only git could say. Now that it is known,
       -- the place is looked at again for whatever else it is.
-      if require("hover.preview.git").nothing_to_say(target.commit) then
+      -- For the pointer only while it has not left: `opts` names where it was.
+      if
+        require("hover.preview.git").nothing_to_say(target.commit)
+        and (not opts.pointer or rests_on(opts.pointer))
+      then
         M.show(opts)
       end
       return
@@ -3215,6 +3231,12 @@ local function activate_selected()
   end
   local entry = _open.dir_entries[_open.dir_selected]
   if not entry then
+    return false
+  end
+  -- The listing is as old as the float. Opening what has gone since would give an empty buffer under its name, as
+  -- if that were the file.
+  if not (vim.uv or vim.loop).fs_stat(entry.path) then
+    require("hover.notify").warn(("%s is no longer there"):format(entry.path))
     return false
   end
   if entry.is_dir then
