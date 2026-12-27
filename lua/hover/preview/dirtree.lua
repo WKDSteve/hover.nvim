@@ -64,7 +64,7 @@ local function more_of(row)
   if not folder and type(row.id) == "string" then
     folder = row.id:match("^(.+)//more$")
   end
-  return folder and vim.fs.normalize(folder) or nil
+  return folder and require("hover.literal")(folder) or nil
 end
 
 --- List `dir` through the embedded tree.
@@ -117,7 +117,7 @@ function M.list(dir, limit, expanded)
     if #rows ~= #lines then
       return
     end
-    local top = vim.fs.normalize(dir)
+    local top = require("hover.literal")(dir)
     local entries, more, counted = {}, false, nil
     for i, row in ipairs(rows) do
       if row.kind == "more" or type(row.path) ~= "string" then

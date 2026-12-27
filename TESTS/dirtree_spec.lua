@@ -391,6 +391,20 @@ describe("hover.preview.dirtree", function()
       assert.equals(root .. "/Alpha", more.path)
     end)
 
+    it("leads into a folder named like a variable, not into the variable's value", function()
+      vim.env.HOVER_SPEC_DIR = "elsewhere"
+      local named = root .. "/$HOVER_SPEC_DIR"
+      package.loaded["filetree.native"] = engine({ "x", "… 3 more", "a.txt" }, {
+        { id = named .. "/x", path = named .. "/x", kind = "file" },
+        { id = "more:1", kind = "more", dir = named, more = 3 },
+        { id = root .. "/a.txt", path = root .. "/a.txt", kind = "file" },
+      })
+      local ok, listing = pcall(dirtree.list, root, 20)
+      vim.env.HOVER_SPEC_DIR = nil
+      assert.is_true(ok, tostring(listing))
+      assert.equals(named, listing.entries[2].path)
+    end)
+
     it("still shows no more entries than the float has room for", function()
       local seen = {}
       package.loaded["filetree.native"] = tree_engine(seen)
