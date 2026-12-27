@@ -152,7 +152,8 @@ local function resolve_show(show)
   if not (path:match("^/") or path:match("^%a:[\\/]") or path:match("^[\\/][\\/]")) then
     path = vim.fn.stdpath("config") .. "/" .. path
   end
-  return vim.fs.normalize(path)
+  -- expanded once, above: what stands there now is the name
+  return require("hover.literal")(path)
 end
 
 --- The configured pins, as written, minus the entries that cannot be used.

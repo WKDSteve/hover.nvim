@@ -232,13 +232,30 @@ describe("hover.pins, resolving a link", function()
   local function file(name)
     local path = root .. "/" .. name
     vim.fn.writefile({ "x" }, path)
-    return vim.fs.normalize(path)
+    return vim.fs.normalize(path, { expand_env = false })
   end
 
   it("is empty by default and changes nothing", function()
     assert.is_false(pins.any())
     local t = require("hover.classify").classify("https://example.com/a", nil)
     assert.equals("url", pins.apply(t).type)
+  end)
+
+  it("expands `show` once: a `$name` in the folder it leads to is part of the folder", function()
+    vim.fn.mkdir(root .. "/$HOVER_SPEC_INNER", "p")
+    local pdf = file("$HOVER_SPEC_INNER/page.pdf")
+    vim.env.HOVER_SPEC_PINS = vim.fs.normalize(root, { expand_env = false }) .. "/$HOVER_SPEC_INNER"
+    vim.env.HOVER_SPEC_INNER = "elsewhere"
+    config.setup({
+      links = { pins = { { match = "example.com/*", show = "$HOVER_SPEC_PINS/page.pdf" } } },
+    })
+    local ok, t = pcall(function()
+      return pins.apply(require("hover.classify").classify("https://example.com/a", nil))
+    end)
+    vim.env.HOVER_SPEC_PINS, vim.env.HOVER_SPEC_INNER = nil, nil
+    assert.is_true(ok, tostring(t))
+    assert.equals("pdf", t.type)
+    assert.equals(pdf, t.path)
   end)
 
   it("turns a matching URL into the file it names, typed by extension", function()

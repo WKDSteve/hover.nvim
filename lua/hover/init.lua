@@ -487,11 +487,13 @@ end
 ---@return integer|nil
 function M._buffer_of(path)
   local classify_mod = require("hover.classify")
+  -- names of files that are there: a `$id` in one is not the variable of that name
+  local literal = require("hover.literal")
   local fold = (vim.fn.has("win32") == 1 or vim.fn.has("mac") == 1)
       and function(p)
-        return vim.fs.normalize(p):lower()
+        return literal(p):lower()
       end
-    or vim.fs.normalize
+    or literal
   local want = fold(path)
   local candidates = {}
   for _, b in ipairs(api.nvim_list_bufs()) do

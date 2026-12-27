@@ -790,6 +790,32 @@ describe("hover.preview_target", function()
       assert.is_nil(hover_mod._buffer_of(doc))
     end)
 
+    it("does not take another document for one whose name holds a variable", function()
+      local hover_mod = require("hover")
+      local other = dir .. "/other.md"
+      vim.fn.writefile({ "# Other" }, other)
+      vim.cmd.edit(other)
+      local buf = vim.api.nvim_get_current_buf()
+      vim.env.HOVER_SPEC_NAME = "other"
+      local ok, found = pcall(hover_mod._buffer_of, dir .. "/$HOVER_SPEC_NAME.md")
+      -- with a lib.nvim from before `fs.literal`
+      local module = "lib.nvim.fs.literal"
+      local kept = package.loaded[module]
+      package.loaded[module] = nil
+      package.preload[module] = function()
+        error("no such module")
+      end
+      local ok_old, found_old = pcall(hover_mod._buffer_of, dir .. "/$HOVER_SPEC_NAME.md")
+      package.preload[module], package.loaded[module] = nil, kept
+      vim.env.HOVER_SPEC_NAME = nil
+      vim.cmd.enew()
+      vim.api.nvim_buf_delete(buf, { force = true })
+      assert.is_true(ok, tostring(found))
+      assert.is_nil(found)
+      assert.is_true(ok_old, tostring(found_old))
+      assert.is_nil(found_old)
+    end)
+
     it("finds the buffer of a document on a share by its exact name", function()
       local hover_mod = require("hover")
       local share = vim.api.nvim_create_buf(true, false)
