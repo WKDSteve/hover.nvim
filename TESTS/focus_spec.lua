@@ -60,6 +60,18 @@ describe("hover.focus", function()
     return ok and #found or 0
   end
 
+  it("forgets the pin of a float that something else closed", function()
+    config.setup({ auto_hover = true })
+    open_hover()
+    assert.is_true(hover.pin(true))
+    vim.cmd("only") -- as `:fclose` does: no word to the plugin
+    assert.is_nil(float.win())
+    assert.is_false(hover.pinned())
+    assert.is_true(hover.show(), "the trigger opens again")
+    assert.is_truthy(float.win())
+    assert.is_false(hover.pinned())
+  end)
+
   it("refuses when there is no hover", function()
     local ok, why = hover.focus()
     assert.is_false(ok)

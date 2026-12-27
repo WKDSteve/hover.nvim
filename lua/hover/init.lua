@@ -1711,6 +1711,12 @@ function M.show(opts)
     return false
   end
 
+  -- A float that something else closed (`:only`, `:fclose`) is not pinned any more: the pin would keep every later
+  -- hover away.
+  if _open and _open.pinned and not float.win() then
+    _open.pinned = nil
+  end
+
   -- A pinned float belongs to the reader, not to the cursor. The trigger
   -- neither replaces it nor closes it; an explicit request does both, because
   -- asking about something else is unambiguous about what you want.
@@ -2500,10 +2506,10 @@ function M.focus()
   return true
 end
 
---- Whether the open hover is pinned.
+--- Whether the open hover is pinned. A float that is gone holds no pin.
 ---@return boolean
 function M.pinned()
-  return (_open and _open.pinned) == true
+  return (_open and _open.pinned) == true and float.win() ~= nil
 end
 
 ---@internal
