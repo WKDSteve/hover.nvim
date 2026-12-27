@@ -122,6 +122,69 @@ describe("hover.open on a file the system would run", function()
     assert.same({ current(buf), vim.fn.getcwd() }, own)
   end)
 
+  -- the question stays up as long as the reader likes, and another hover can be on screen when they say yes
+  for _, route in ipairs({ "open.nvim", "the system", "a media player" }) do
+    it("closes only the hover it asked about, through " .. route, function()
+      local module = "lib.nvim.fs.open.ask_program"
+      local kept = {}
+      for _, name in ipairs({ module, "media", "media.core.play" }) do
+        kept[name] = package.loaded[name]
+      end
+      local yes
+      package.loaded[module] = function(_, open)
+        yes = open
+      end
+      if route ~= "open.nvim" then
+        package.loaded["open"] = false
+        local function start()
+          opened[#opened + 1] = true
+          return {}
+        end
+        vim.ui.open = start
+        package.loaded["lib.nvim.cross.open_default"] = start
+      end
+      package.loaded["media"] = route == "a media player"
+          and {
+            is_media = function()
+              return true
+            end,
+            play = function()
+              opened[#opened + 1] = true
+              return true
+            end,
+          }
+        or false
+      package.loaded["media.core.play"] = {
+        player = function()
+          return { "player" }
+        end,
+      }
+      local float = require("hover.float")
+      local ok, err = pcall(function()
+        open_link("./tool.exe")
+        local first = yes
+        vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "./notes.txt" })
+        vim.api.nvim_win_set_cursor(0, { 1, 3 })
+        assert.is_true(hover.show({ force = true }))
+        local other = float.win()
+        assert.is_not_nil(other)
+        first()
+        assert.equals(1, #opened)
+        assert.equals(other, float.win())
+
+        -- and the hover it did ask about goes
+        open_link("./tool.exe")
+        yes()
+        assert.equals(1, #opened)
+        assert.is_nil(float.win())
+      end)
+      for _, name in ipairs({ module, "media", "media.core.play" }) do
+        package.loaded[name] = kept[name]
+      end
+      assert(ok, err)
+    end)
+  end
+
   it("opens an ordinary file at once", function()
     assert.is_true(open_link("./notes.txt"))
     assert.equals(0, #asked)

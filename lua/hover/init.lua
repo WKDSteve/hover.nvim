@@ -2567,10 +2567,20 @@ local function ask(target, what, open, opts)
   return require("lib.nvim.fs.open.ask_program")(what, open, warn, opts)
 end
 
---- Give `what` to the system. The float is closed when that worked.
+--- Close the hover of `target`, which has just been opened. Only that one: a yes to a question comes whenever
+--- the reader gives it, and the float on screen may show something else by then.
+---@param target Hover.Target
+local function close_opened(target)
+  if _open and _open.target and identity(_open.target) == identity(target) then
+    M.hide()
+  end
+end
+
+--- Give `what` to the system. The float of `target` is closed when that worked.
+---@param target Hover.Target
 ---@param what string
 ---@return boolean opened
-local function system_open(what)
+local function system_open(target, what)
   if vim.fn.has("win32") == 1 or vim.fn.has("wsl") == 1 then
     -- The default command of `vim.ui.open` reads the target as command text there. The target comes from a
     -- document, so the handlers of other schemes are left out.
@@ -2579,7 +2589,7 @@ local function system_open(what)
       { schemes = { "http", "https", "mailto", "file" } }
     )
     if opened then
-      M.hide()
+      close_opened(target)
       return true
     end
     require("hover.notify").warn(("cannot open %s: %s"):format(what, why or "no opener"))
@@ -2593,7 +2603,7 @@ local function system_open(what)
     -- success, `nil` on failure -- that is the actual answer to check.
     local ok_ui, handle = pcall(vim.ui.open, what)
     if ok_ui and handle then
-      M.hide()
+      close_opened(target)
       return true
     end
   end
@@ -2655,17 +2665,17 @@ local function hand_over(target, what)
       if opened == false then
         return false
       end
-      M.hide()
+      close_opened(target)
       return true
     end
   end
 
   if not (is_address(target) and open_asks()) then
-    return system_open(what)
+    return system_open(target, what)
   end
   -- open.nvim raised, and it was left to that to ask whether the system runs it
   return ask(target, what, function()
-    return system_open(what)
+    return system_open(target, what)
   end, { host_asked = true })
 end
 
@@ -2773,7 +2783,7 @@ function M.open()
         -- purpose (`LLS-31`; see the identical note in preview/external.lua).
         local ok_play, played = pcall(media.play, what)
         if ok_play and played == true then
-          M.hide()
+          close_opened(target)
           return true
         end
         return ask(target, what, hand, { host_asked = true, computer_only = in_open })
