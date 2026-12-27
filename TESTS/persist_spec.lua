@@ -111,6 +111,76 @@ describe("hover.persist", function()
     end)
   end)
 
+  describe("several Neovims sharing the state", function()
+    -- The module state stands for one process: a "restart" or "another one" is
+    -- both modules reset, as a fresh Neovim would start them.
+    local function another()
+      config.reset()
+      persist.reset()
+      config.setup({ persist = true })
+    end
+
+    local function stored()
+      return require("lib.nvim.cache.disk").load("hover/status", { dir = dir })
+    end
+
+    it("does not let one that toggled nothing wipe what another stored", function()
+      another()
+      switches.set("web", true, { silent = true })
+      persist.save({ dir = dir })
+
+      -- started before the other one closed, so it read nothing
+      another()
+      persist.save({ dir = dir })
+
+      assert.is_true(vim.tbl_get(stored(), "links", "web"))
+    end)
+
+    it("adds its own toggle to what another stored meanwhile", function()
+      another()
+      switches.set("web", true, { silent = true })
+      persist.save({ dir = dir })
+
+      another()
+      switches.set("office", true, { silent = true })
+      persist.save({ dir = dir })
+
+      assert.is_true(vim.tbl_get(stored(), "links", "web"))
+      assert.is_true(vim.tbl_get(stored(), "office", "convert"))
+    end)
+
+    it("does not write back what it only read at its start", function()
+      another()
+      switches.set("web", true, { silent = true })
+      persist.save({ dir = dir })
+
+      another()
+      persist.load({ dir = dir })
+      -- meanwhile a second one switches it off again
+      require("lib.nvim.cache.disk").save(
+        "hover/status",
+        { links = { web = false } },
+        { dir = dir }
+      )
+      switches.set("office", true, { silent = true })
+      persist.save({ dir = dir })
+
+      assert.is_false(vim.tbl_get(stored(), "links", "web"))
+      assert.is_true(vim.tbl_get(stored(), "office", "convert"))
+    end)
+
+    it("keeps what another stored for every type when one type is toggled here", function()
+      another()
+      require("lib.nvim.cache.disk").save("hover/status", { auto_hover = false }, { dir = dir })
+      hover.set_auto("file")
+      local file = config.auto_hover_for("file")
+      persist.save({ dir = dir })
+
+      assert.equals(file, stored().auto_hover.file)
+      assert.is_false(stored().auto_hover.image)
+    end)
+  end)
+
   describe("save and load", function()
     it("round-trips a switch across a reset", function()
       config.setup({ persist = true })

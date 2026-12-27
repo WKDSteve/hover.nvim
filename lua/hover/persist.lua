@@ -56,6 +56,11 @@
 --- ordinary way Neovim closes, and this plugin does not attempt to survive
 --- the other one.
 ---
+--- **Only what this session toggled goes over what is on disk.** Several
+--- Neovims share the one file, and the last to close would otherwise write
+--- back what it read at its start -- or nothing, where it read nothing --
+--- over what another one has stored since.
+---
 --- Stored through `lib.nvim.cache.disk`, `pcall`-guarded like every other
 --- reach into lib.nvim's optional surface (`hover.status_view`'s UI kit,
 --- `hover.cache`'s LRU): on by default, so a present-but-older lib.nvim
@@ -87,11 +92,37 @@ local NAMESPACE = "hover/status"
 --- many the installation spec expanded `DEFAULTS.auto_hover` into, alone.
 local _touched = {}
 
+---@type table<string, true|table<string,true>> The part of `_touched` that was
+--- toggled in this session, not read back from disk: what `M.save` puts over
+--- the stored state.
+local _changed = {}
+
+---@internal
+---@param set table<string, true|table<string,true>>
+---@param field string
+---@param subkey? string
+---@return nil
+local function mark(set, field, subkey)
+  if subkey == nil then
+    set[field] = true
+    return
+  end
+  if set[field] == true then
+    return
+  end
+  local entry = set[field]
+  if type(entry) ~= "table" then
+    entry = {}
+    set[field] = entry
+  end
+  entry[subkey] = true
+end
+
 --- Mark `field` -- or, for the multi-key `auto_hover` field, just `subkey`
 --- within it -- as explicitly set for the rest of this session, so
 --- `M.snapshot` writes it back. Called only from the three runtime toggle
---- paths (`hover.switches.set`, `hover.set_mode`, `hover.set_auto`) and from
---- `M.load` itself -- never from `config.setup`, whose values came from an
+--- paths (`hover.switches.set`, `hover.set_mode`, `hover.set_auto`) -- never
+--- from `config.setup`, whose values came from an
 --- installation spec, not from the reader (`LUA-87`).
 ---
 --- Once a field is touched as a whole (`subkey` omitted), a later per-`subkey`
@@ -101,19 +132,8 @@ local _touched = {}
 ---@param subkey? string only meaningful for `field == "auto_hover"`
 ---@return nil
 function M.touch(field, subkey)
-  if subkey == nil then
-    _touched[field] = true
-    return
-  end
-  if _touched[field] == true then
-    return
-  end
-  local entry = _touched[field]
-  if type(entry) ~= "table" then
-    entry = {}
-    _touched[field] = entry
-  end
-  entry[subkey] = true
+  mark(_touched, field, subkey)
+  mark(_changed, field, subkey)
 end
 
 --- Forget every field marked touched. Exists for the test suite, which
@@ -122,7 +142,7 @@ end
 --- options.
 ---@return nil
 function M.reset()
-  _touched = {}
+  _touched, _changed = {}, {}
 end
 
 ---@internal
@@ -168,25 +188,26 @@ end
 --- -- so loading it back is `config.setup(sanitize(snapshot))` and nothing
 --- else. A field never in `_touched` is simply absent, which is what lets a
 --- spec edit for it take effect: there is nothing here to overwrite it with.
+---@param fields table<string, true|table<string,true>>
 ---@return Hover.Config
-function M.snapshot()
+local function snapshot_of(fields)
   local raw = require("hover.config").raw()
   local switches = require("hover.switches")
 
   ---@type Hover.Config
   local out = {}
 
-  if _touched.mode then
+  if fields.mode then
     out.mode = raw.mode
   end
 
-  if _touched.auto_hover then
+  if fields.auto_hover then
     -- `auto_hover` is `table<string,boolean>|boolean|string[]` -- a `true`/
     -- `false` override is a valid value, not just the table forms, and
     -- `vim.deepcopy` only takes a table. Only the table shapes need copying
     -- to begin with, since a boolean has no shared identity to protect.
     local auto_hover = raw.auto_hover
-    if type(_touched.auto_hover) == "table" and type(auto_hover) == "table" then
+    if type(fields.auto_hover) == "table" and type(auto_hover) == "table" then
       -- Only specific types were touched this session (`:Hover auto file`)
       -- -- write back exactly those, not the whole table. `raw.auto_hover`
       -- is always fully expanded to every known type by this point (spec ->
@@ -194,7 +215,7 @@ function M.snapshot()
       -- every type the installation spec ever set, one level below the
       -- field-level fix `LUA-87` already made.
       local partial = {}
-      for name in pairs(_touched.auto_hover) do
+      for name in pairs(fields.auto_hover) do
         if auto_hover[name] ~= nil then
           partial[name] = auto_hover[name]
         end
@@ -209,7 +230,7 @@ function M.snapshot()
   end
 
   for _, name in ipairs(switches.names()) do
-    if _touched[name] then
+    if fields[name] then
       local spec = switches.spec(name)
       if spec then
         set_at(out, spec.path, get_at(raw, spec.path) == true)
@@ -217,6 +238,13 @@ function M.snapshot()
     end
   end
   return out
+end
+
+--- The fields of this session and the ones read back at its start, as
+--- `snapshot_of` shapes them.
+---@return Hover.Config
+function M.snapshot()
+  return snapshot_of(_touched)
 end
 
 ---@internal
@@ -233,22 +261,6 @@ local function disk()
     return mod
   end
   return nil
-end
-
---- Save the current snapshot, when `persist` is on and the disk cache is
---- reachable. Silent either way: a session that never touched a switch
---- writes the same defaults back, which is a fact worth no announcement.
----@param opts? { dir?: string } # `dir` override, for the test suite.
----@return nil
-function M.save(opts)
-  if require("hover.config").get().persist ~= true then
-    return
-  end
-  local d = disk()
-  if not d then
-    return
-  end
-  d.save(NAMESPACE, M.snapshot(), opts)
 end
 
 ---@internal
@@ -299,13 +311,50 @@ local function sanitize(saved)
   return out
 end
 
+--- Save, when `persist` is on and the disk cache is reachable: what this
+--- session toggled, over what is stored now (another Neovim may have written
+--- since this one started). A session that toggled nothing leaves a stored
+--- state alone. With none there, the whole snapshot is written.
+---@param opts? { dir?: string } # `dir` override, for the test suite.
+---@return nil
+function M.save(opts)
+  if require("hover.config").get().persist ~= true then
+    return
+  end
+  local d = disk()
+  if not d then
+    return
+  end
+  local stored = d.load(NAMESPACE, opts)
+  if type(stored) ~= "table" then
+    d.save(NAMESPACE, M.snapshot(), opts)
+    return
+  end
+  if next(_changed) == nil then
+    return
+  end
+  local kept, mine = sanitize(stored), snapshot_of(_changed)
+  -- One boolean for every type, stored by another session, and single types
+  -- toggled here: the boolean is spelled out, so that the others keep it.
+  local every = kept.auto_hover
+  if type(every) == "boolean" and type(mine.auto_hover) == "table" then
+    local types = {}
+    local raw = require("hover.config").raw().auto_hover
+    for name in pairs(type(raw) == "table" and raw or {}) do
+      types[name] = every
+    end
+    kept.auto_hover = types
+  end
+  d.save(NAMESPACE, vim.tbl_deep_extend("force", kept, mine), opts)
+end
+
 --- Load the last session's snapshot over the merged configuration, when
 --- `persist` is on. Called once, from `enable()`, after the installation
 --- spec's own `opts` -- see the module description for why the order is
 --- what makes this the reader's last word rather than the spec's.
 ---
---- **Re-touches every field it applies.** A field on disk got there because
---- some earlier session's `M.touch` put it there -- this session inherits
+--- **Marks every field it applies as touched.** A field on disk got there
+--- because some earlier session's `M.touch` put it there -- this session inherits
 --- that explicitness, which is what lets a toggle survive *every* session
 --- from then on rather than only the next one: without this, a session in
 --- which the reader touches nothing would snapshot an empty `_touched` at
@@ -333,21 +382,22 @@ function M.load(opts)
   local sanitized = sanitize(saved)
   require("hover.config").setup(sanitized, "persist")
 
+  -- Marked as inherited only (`_touched`), not as toggled here (`_changed`).
   if sanitized.mode ~= nil then
-    M.touch("mode")
+    mark(_touched, "mode")
   end
   if type(sanitized.auto_hover) == "boolean" then
-    M.touch("auto_hover")
+    mark(_touched, "auto_hover")
   elseif type(sanitized.auto_hover) == "table" then
     for name in pairs(sanitized.auto_hover) do
-      M.touch("auto_hover", name)
+      mark(_touched, "auto_hover", name)
     end
   end
   local switches = require("hover.switches")
   for _, name in ipairs(switches.names()) do
     local spec = switches.spec(name)
     if spec and get_at(sanitized, spec.path) ~= nil then
-      M.touch(name)
+      mark(_touched, name)
     end
   end
 end

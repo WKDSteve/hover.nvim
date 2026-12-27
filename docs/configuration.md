@@ -447,6 +447,10 @@ in the way, a `git` you switched off stays off. A state that names **every** typ
 `git = false` like a choice of yours, and nothing in it tells the two apart, so it is kept.
 `:Hover auto git` turns it on, once.
 
+Several Neovims share the one file. Each puts only what was toggled **in it** over what
+is stored when it closes, so one that toggled nothing changes nothing, and two that toggled
+different things both count. Where both toggled the same field, the one closed last wins.
+
 `persist = false` is for the opposite: a session-only override — chasing one broken link
 — that a config edit would be the wrong tool for.
 
