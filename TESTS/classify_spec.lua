@@ -329,6 +329,36 @@ describe("hover.classify, resolving and stat'ing a local path", function()
     vim.env.HOVER_SPEC_VAR = nil
   end)
 
+  it("reads the percent escapes of a link where no file is named with them", function()
+    vim.fn.writefile({ "1" }, root .. "/my notes.md")
+    vim.fn.writefile({ "1" }, root .. "/a%20b.md")
+
+    local t = classify.classify("my%20notes.md#Intro", root .. "/reader.md")
+    assert.equals("markdown", t.type)
+    assert.equals("Intro", t.anchor)
+    assert.equals(vim.fs.normalize(root .. "/my notes.md"), t.path)
+
+    -- a name that really has the escape in it stays itself
+    t = classify.classify("a%20b.md", root .. "/reader.md")
+    assert.equals(vim.fs.normalize(root .. "/a%20b.md"), t.path)
+
+    -- an escaped network path is not looked at either (only Windows has them)
+    if vim.fn.has("win32") == 0 then
+      return
+    end
+    local stat, asked = vim.uv.fs_stat, {}
+    vim.uv.fs_stat = function(path)
+      asked[#asked + 1] = path
+      return stat(path)
+    end
+    t = classify.classify("%2F%2Fno-such-host%2Fshare%2Fx.md", root .. "/reader.md")
+    vim.uv.fs_stat = stat
+    assert.equals("missing", t.type)
+    for _, path in ipairs(asked) do
+      assert.is_nil(path:match("^[\\/][\\/]"), "a network path was stat'ed: " .. path)
+    end
+  end)
+
   it("resolves a path with a trailing bare # (empty anchor) rather than raising", function()
     local t = classify.classify("x#", root .. "/reader.md")
     assert.equals("missing", t.type)

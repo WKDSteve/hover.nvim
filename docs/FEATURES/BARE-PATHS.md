@@ -45,7 +45,8 @@ class off entirely.
 
 A name that reads like a variable (`routes/$user.tsx`, `%TEMP%.md`) is looked
 for as written first, and only where no file has that name is the variable
-expanded. A markdown link is read the same way.
+expanded. A markdown link is read the same way; one that writes a space as
+`%20` also finds `my notes.md`, where no file is named with the escape itself.
 
 ## Where one is looked for
 

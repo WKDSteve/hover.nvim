@@ -293,14 +293,14 @@ function M.classify(target, source_path, filetype)
   end
 
   local found = local_target(path_part, raw, anchor, source_path)
-  if not anchor or found.type ~= "missing" or found.refused then
+  if found.type ~= "missing" or found.refused then
     return found
   end
 
   -- `#` is also a character of file names (`C#.md`, `notes #2.txt`): where the
   -- text before it names nothing, the name is read up to a later `#`, or whole.
   local from = #path_part + 2
-  while true do
+  while anchor do
     local at = raw:find("#", from, true)
     local longer = local_target(
       at and raw:sub(1, at - 1) or raw,
@@ -312,10 +312,23 @@ function M.classify(target, source_path, filetype)
       return longer
     end
     if not at then
-      return found
+      break
     end
     from = at + 1
   end
+
+  -- A markdown link writes a space as `%20`. What that gives is a name, never
+  -- a variable to expand, and it passes the same network check as any other.
+  local decoded = path_part:gsub("%%(%x%x)", function(hex)
+    return string.char(tonumber(hex, 16))
+  end)
+  if decoded ~= path_part and not decoded:find("%c") then
+    local named = local_target(decoded, raw, anchor, source_path, true)
+    if named.type ~= "missing" then
+      return named
+    end
+  end
+  return found
 end
 
 --- What a file with this extension is, as a target type: `image`, `pdf`,
