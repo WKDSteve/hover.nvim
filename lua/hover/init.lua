@@ -981,14 +981,27 @@ local function set_dir_highlight()
 end
 
 ---@internal
+--- Run `render`, which puts other content in the place of what is on screen. A render closes the float, so a reader
+--- who is inside it (`M.focus`) is taken out first -- that ends the visit and takes back the pin it took -- and back
+--- in afterwards.
+---@param render fun()
+local function render_in_place(render)
+  local inside = float.is_focused()
+  if inside then
+    float.unfocus()
+  end
+  render()
+  if inside then
+    M.focus()
+  end
+end
+
+---@internal
 --- Put `content` on screen: open the float, draw a picture into it if there
 --- is one, and take the keys this hover borrows.
----@param content Hover.Content|nil
+---@param content Hover.Content
 ---@return nil
-local function present(content)
-  if not content then
-    return
-  end
+local function draw(content)
   -- **Whether this hover pages, recorded from the content rather than guessed
   -- from the type.** `scroll` and `zoom` both need the answer, and both used to
   -- derive it from `target.type == "pdf" or "office"` -- which was a proxy for
@@ -1207,6 +1220,18 @@ local function present(content)
     has_answers = (_open and _open.position ~= nil)
       and require("hover.registry").position_count() > 1,
   })
+end
+
+---@internal
+--- `draw`, for whoever has content to show. An answer can come while the reader is inside the float.
+---@param content Hover.Content|nil
+---@return nil
+local function present(content)
+  if content then
+    render_in_place(function()
+      draw(content)
+    end)
+  end
 end
 
 -- ---------------------------------------------------------------------------
@@ -1450,22 +1475,6 @@ local function position_state(asking, name, entry, content)
     anchor = asking.anchor,
     lines = content.lines,
   }
-end
-
----@internal
---- Run `render`, which puts other content in the place of what is on screen. A render closes the float, so a reader
---- who is inside it (`M.focus`) is taken out first -- that ends the visit and takes back the pin it took -- and back
---- in afterwards.
----@param render fun()
-local function render_in_place(render)
-  local inside = float.is_focused()
-  if inside then
-    float.unfocus()
-  end
-  render()
-  if inside then
-    M.focus()
-  end
 end
 
 ---@internal
