@@ -60,6 +60,26 @@ describe("hover.focus", function()
     return ok and #found or 0
   end
 
+  -- a preview that was still being made, or a key of the reader's own that scrolls
+  it("keeps the reader inside through a new render, and leaving still releases the pin", function()
+    local lines = {}
+    for i = 1, 100 do
+      lines[i] = "line " .. i
+    end
+    open_hover()
+    vim.fn.writefile(lines, root .. "/few.txt")
+    hover.hide()
+    open_hover()
+    assert.is_true(hover.focus())
+    local before = vim.api.nvim_win_get_buf(float.win())
+    assert.is_true(hover.scroll(1))
+    assert.are_not.equal(before, vim.api.nvim_win_get_buf(float.win()), "it was drawn again")
+    assert.is_true(float.is_focused())
+    assert.is_true(float.unfocus())
+    assert.equals(win, vim.api.nvim_get_current_win())
+    assert.is_false(hover.pinned())
+  end)
+
   it("forgets the pin of a float that something else closed", function()
     config.setup({ auto_hover = true })
     open_hover()
