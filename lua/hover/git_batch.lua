@@ -123,7 +123,8 @@ local function start(dir)
 
   ---@type Hover.GitBatchProc
   local proc = { queue = {}, rest = "", used = 0, idle = assert(uv.new_timer()) }
-  local ok, handle = pcall(vim.system, {
+  local env = environment()
+  local argv = {
     "git",
     "-c",
     "protocol.allow=never",
@@ -134,8 +135,9 @@ local function start(dir)
     dir,
     "cat-file",
     "--batch-check",
-  }, {
-    env = environment(),
+  }
+  local ok, handle = pcall(vim.system, require("hover.start_argv")(argv, { env = env }), {
+    env = env,
     clear_env = true,
     stdin = true,
     stderr = false,

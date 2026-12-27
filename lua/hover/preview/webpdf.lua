@@ -396,6 +396,7 @@ function M.preview(target, response, opts, on_result)
     vim.list_extend(argv, { "--proto-redir", "=https", "-K", "-" })
   end
   argv[#argv + 1] = url
+  argv = require("hover.start_argv")(argv)
   local ok_spawn = pcall(vim.system, argv, { text = false, stdin = credential }, function()
     -- curl's exit lands in a fast event context, where reading a file and
     -- opening a window are both out of bounds.

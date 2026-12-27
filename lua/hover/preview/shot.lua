@@ -395,7 +395,8 @@ local function render(url, key, opts, waiters)
 
   local out = output_path(url, key)
   local mine = { key = key, waiters = waiters }
-  local ok_spawn, handle = pcall(vim.system, argv(browser, url, out, opts), {
+  local start = require("hover.start_argv")(argv(browser, url, out, opts))
+  local ok_spawn, handle = pcall(vim.system, start, {
     text = false,
     timeout = opts.shot_timeout_ms or 20000,
   }, function()
