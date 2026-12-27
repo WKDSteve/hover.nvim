@@ -76,7 +76,7 @@ function F.watch()
   local seen = { calls = {} }
   ---@diagnostic disable-next-line: duplicate-set-field
   vim.system = function(cmd, ...)
-    if type(cmd) == "table" and cmd[1] == "git" then
+    if type(cmd) == "table" and (cmd[1] or ""):match("[^/\\]*$"):match("^[^.]*") == "git" then
       seen.calls[#seen.calls + 1] = cmd
     end
     return real(cmd, ...)
