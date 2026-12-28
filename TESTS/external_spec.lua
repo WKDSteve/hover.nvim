@@ -11,6 +11,13 @@
 
 local external = require("hover.preview.external")
 
+---The argv with its program by its bare name: on Windows it is started by its full path (`hover.start_argv`).
+---@param argv string[]
+---@return string[]
+local function by_name(argv)
+  return vim.list_extend({ (argv[1]:match("[^/\\]*$"):gsub("%.exe$", "")) }, argv, 2)
+end
+
 describe("hover.preview.external", function()
   before_each(function()
     external.reset()
@@ -179,7 +186,7 @@ describe("hover.preview.external, preferring a known player", function()
       -- A fake handle, not the real spawn: the code under test only checks
       -- that this call did not raise, never the process it would have
       -- started -- and "vlc" plainly is not on this test runner's PATH.
-      seen_argv = argv
+      seen_argv = by_name(argv)
       return { pid = 1 }
     end
 

@@ -137,7 +137,7 @@ local function try_known_player(path, search_installs)
         argv[#argv + 1] = a
       end
       argv[#argv + 1] = path
-      local ok_call = pcall(vim.system, argv, {})
+      local ok_call = pcall(vim.system, require("hover.start_argv")(argv), {})
       if ok_call then
         return true
       end
