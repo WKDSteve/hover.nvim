@@ -67,7 +67,9 @@ return {
     },
     { settle = 100 },
     { wait = [[vim.api.nvim_get_mode().mode == "v"]], note = "the drag selects (Visual mode)" },
-    { screen = "selection" },
+    -- The cell under the cursor is masked: Neovim 0.13 draws it as selected, before it was left to the cursor. That it
+    -- belongs to the selection is what the yank below shows.
+    { screen = "selection", masks = { { row = 5, col = 17, cols = 1 } } },
     { keys = "y", note = "yank the selection" },
     {
       expect = [[_G.eq(vim.fn.getreg('"'), "line 03 of")]],

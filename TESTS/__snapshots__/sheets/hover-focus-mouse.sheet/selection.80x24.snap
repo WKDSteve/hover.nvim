@@ -7,7 +7,7 @@ mode: v
 02|note l╭📌 target.txt────────╮
 03|note l│line 01 of the target│
 04|note l│line 02 of the target│
-05|note l│line 03 of the target│
+05|note l│line 03 o# the target│
 06|note l│line 04 of the target│
 07|note l│line 05 of the target│
 08|note l│line 06 of the target│
@@ -32,7 +32,7 @@ mode: v
 02|      abbbbbbbbbbbbaaaaaaaaa
 03|      aaaaaaaaaaaaaaaaaaaaaaa
 04|      aaaaaaaaaaaaaaaaaaaaaaa
-05|      acccccccccaaaaaaaaaaaaa
+05|      accccccccc#aaaaaaaaaaaa
 06|      aaaaaaaaaaaaaaaaaaaaaaa
 07|      aaaaaaaaaaaaaaaaaaaaaaa
 08|      aaaaaaaaaaaaaaaaaaaaaaa

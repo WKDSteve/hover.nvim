@@ -27,6 +27,14 @@ if vim.fn.has("nvim-0.12") == 0 then
   })
 end
 
+-- Neovim 0.13 draws FloatTitle over the Normal background of its float, before it was the one of the editor. Here the
+-- title says which background it has, so one snapshot holds for all versions.
+do
+  local title = vim.api.nvim_get_hl(0, { name = "Title", link = false })
+  title.bg = vim.api.nvim_get_hl(0, { name = "Normal", link = false }).bg
+  vim.api.nvim_set_hl(0, "FloatTitle", title)
+end
+
 ---A stand-in for lib.nvim.net.curl: `fetch_raw` answers from `answers[url]` (a table `{ status, status_text, headers,
 ---body }`, the shape the real one hands its callback) through vim.schedule, as the real one does from a process;
 ---every request is recorded in `_G.requests` as `{ url, request }`. An unknown URL is a curl that did not start
