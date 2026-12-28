@@ -47,7 +47,8 @@ is missing, and only in the first spec file of a run.
 ## Test sheets
 
 `TESTS/sheets/*.sheet.lua` are live checks written down as data (testing.nvim's
-`docs/SHEETS.md`). `TESTS/sheets_spec.lua` runs each one as the case
+`docs/SHEETS.md`). `TESTS/sheets_spec.lua` and `sheets_<n>_spec.lua` (the parts of
+`TESTS/sheets/_suite.lua`, four because of the time limit per file) run each one as the case
 `sheet:<id>` in a child editor and compares its screen snapshots under
 `TESTS/__snapshots__/sheets/`. `testing sheets report . --from ir.json` lists
 what is left for a person (`judge` and `manual`).
