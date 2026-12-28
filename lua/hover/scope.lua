@@ -155,7 +155,7 @@ local CODE = {
 ---@param col integer 0-based.
 ---@return table[]|nil
 local function captures_at(bufnr, row, col)
-  if not vim.treesitter or not vim.treesitter.get_captures_at_pos then
+  if not vim.treesitter or not (vim.treesitter.get_captures or vim.treesitter.get_captures_at_pos) then
     return nil
   end
   local ok_parser, parser = pcall(vim.treesitter.get_parser, bufnr)
@@ -164,7 +164,13 @@ local function captures_at(bufnr, row, col)
   end
   pcall(parser.parse, parser, { row - 1, row })
 
-  local ok, caps = pcall(vim.treesitter.get_captures_at_pos, bufnr, row - 1, col)
+  -- Neovim 0.13 has `get_captures(buf, {row, col})` and deprecates the older name, which 0.11 and 0.12 only have.
+  local ok, caps
+  if vim.treesitter.get_captures then
+    ok, caps = pcall(vim.treesitter.get_captures, bufnr, { row - 1, col })
+  else
+    ok, caps = pcall(vim.treesitter.get_captures_at_pos, bufnr, row - 1, col)
+  end
   if not ok or type(caps) ~= "table" then
     return nil
   end

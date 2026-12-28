@@ -78,12 +78,15 @@ local function allows(ft, lines, row, col)
   return answer
 end
 
+-- The capture query the running Neovim has: `get_captures` since 0.13, `get_captures_at_pos` before.
+local CAPS = vim.treesitter.get_captures and "get_captures" or "get_captures_at_pos"
+
 --- Run `fn` with `vim.treesitter` stubbed, then put the real functions back
 --- whether or not it threw.
 ---@param stub { parse?: fun(), captures?: fun():any }
 ---@param fn fun()
 local function with_ts(stub, fn)
-  local real_caps = vim.treesitter.get_captures_at_pos
+  local real_caps = vim.treesitter[CAPS]
   local real_parser = vim.treesitter.get_parser
 
   vim.treesitter.get_parser = function()
@@ -92,13 +95,13 @@ local function with_ts(stub, fn)
     end
     return { parse = function() end }
   end
-  vim.treesitter.get_captures_at_pos = stub.captures or function()
+  vim.treesitter[CAPS] = stub.captures or function()
     return {}
   end
 
   local ok, err = pcall(fn)
 
-  vim.treesitter.get_captures_at_pos = real_caps
+  vim.treesitter[CAPS] = real_caps
   vim.treesitter.get_parser = real_parser
   if not ok then
     error(err)
@@ -287,15 +290,15 @@ describe("hover.scope", function()
     it("answers the same position twice without asking again", function()
       local asked = 0
       local buf = require_buf("lua", { "-- see ./docs/BINDINGS.md for more" })
-      local real = vim.treesitter.get_captures_at_pos
-      vim.treesitter.get_captures_at_pos = function(b, r, c)
+      local real = vim.treesitter[CAPS]
+      vim.treesitter[CAPS] = function(b, r, c)
         asked = asked + 1
         return real(b, r, c)
       end
       scope.allows_path(buf, 1, 11)
       scope.allows_path(buf, 1, 11)
       scope.allows_path(buf, 1, 11)
-      vim.treesitter.get_captures_at_pos = real
+      vim.treesitter[CAPS] = real
       assert.equals(1, asked)
       vim.api.nvim_buf_delete(buf, { force = true })
     end)
@@ -305,14 +308,14 @@ describe("hover.scope", function()
       -- which is why the memo is one slot and not a per-row table.
       local asked = 0
       local buf = require_buf("lua", { "-- see ./docs/BINDINGS.md for more" })
-      local real = vim.treesitter.get_captures_at_pos
-      vim.treesitter.get_captures_at_pos = function(b, r, c)
+      local real = vim.treesitter[CAPS]
+      vim.treesitter[CAPS] = function(b, r, c)
         asked = asked + 1
         return real(b, r, c)
       end
       scope.allows_path(buf, 1, 11)
       scope.allows_path(buf, 1, 12)
-      vim.treesitter.get_captures_at_pos = real
+      vim.treesitter[CAPS] = real
       assert.equals(2, asked)
       vim.api.nvim_buf_delete(buf, { force = true })
     end)
@@ -320,15 +323,15 @@ describe("hover.scope", function()
     it("asks again after the buffer changes", function()
       local asked = 0
       local buf = require_buf("lua", { "-- see ./docs/BINDINGS.md for more" })
-      local real = vim.treesitter.get_captures_at_pos
-      vim.treesitter.get_captures_at_pos = function(b, r, c)
+      local real = vim.treesitter[CAPS]
+      vim.treesitter[CAPS] = function(b, r, c)
         asked = asked + 1
         return real(b, r, c)
       end
       scope.allows_path(buf, 1, 11)
       vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "local x = ./docs/BINDINGS.md" })
       scope.allows_path(buf, 1, 11)
-      vim.treesitter.get_captures_at_pos = real
+      vim.treesitter[CAPS] = real
       assert.equals(2, asked)
       vim.api.nvim_buf_delete(buf, { force = true })
     end)
