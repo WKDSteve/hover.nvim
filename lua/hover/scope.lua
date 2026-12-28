@@ -155,7 +155,9 @@ local CODE = {
 ---@param col integer 0-based.
 ---@return table[]|nil
 local function captures_at(bufnr, row, col)
-  if not vim.treesitter or not (vim.treesitter.get_captures or vim.treesitter.get_captures_at_pos) then
+  if
+    not vim.treesitter or not (vim.treesitter.get_captures or vim.treesitter.get_captures_at_pos)
+  then
     return nil
   end
   local ok_parser, parser = pcall(vim.treesitter.get_parser, bufnr)
