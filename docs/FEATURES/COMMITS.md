@@ -54,8 +54,15 @@ repository stays running and is asked over a pipe.
   and they end with Neovim, also when it is killed: git reads the end of its
   input.
 
-These numbers are from Linux. A process start costs more on Windows; there the
-start is still one per repository and pause, not one per word.
+| Windows 11, median | editor blocked | answer after |
+| --- | --- | --- |
+| `git cat-file -e`, one start per question | 3.3 ms | 50 ms |
+| the running process, its start | 4.1 to 4.7 ms, once | 52 to 55 ms |
+| the running process, a question | 0.01 ms | 0.2 ms |
+
+Measured with git 2.52 and Neovim 0.12.6 on a repository on a local NTFS drive,
+two runs. The start costs the editor less than a frame, once per repository and
+pause, not once per word.
 
 ## What counts as an id
 
