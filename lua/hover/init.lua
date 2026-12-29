@@ -2615,7 +2615,8 @@ end
 ---@param what string
 ---@return string
 local function unexpanded(target, what)
-  if vim.fs.normalize(what) == vim.fs.normalize(what, { expand_env = false }) then
+  local expanded = vim.fs.normalize(what, { expand_env = true })
+  if expanded == vim.fs.normalize(what, { expand_env = false }) then
     return what
   end
   if not is_address(target) then
