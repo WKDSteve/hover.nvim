@@ -343,13 +343,26 @@ local function check_config()
   -- not open, not about a key that was never delivered.
   local keylist = require("hover.bindings.keymaps").keylist
   local rk = config.get().resize_keys
+  local zk = config.get().zoom_keys
   local wheel = type(rk) == "table"
     and (#keylist(rk.wheel_larger) > 0 or #keylist(rk.wheel_smaller) > 0)
-  if wheel and vim.o.mouse == "" then
-    health.warn("resize wheel bound, but 'mouse' is empty -- no wheel event arrives", {
+  local zoom_mouse = type(zk) == "table"
+    and (#keylist(zk.wheel_into) + #keylist(zk.wheel_out) + #keylist(zk.drag) > 0)
+  if (wheel or zoom_mouse) and vim.o.mouse == "" then
+    health.warn("resize or zoom wheel bound, but 'mouse' is empty -- no wheel event arrives", {
       "`:set mouse=a`, or any mode you use the wheel in.",
-      "`+` / `-` and `:Hover resize` are unaffected; only the wheel needs this.",
+      "The keys, `:Hover resize` and `:Hover zoom` are unaffected; only the mouse needs this.",
     })
+  end
+  if
+    zoom_mouse
+    and require("hover.preview.media").can_zoom()
+    and not require("hover.mouse_zoom").available()
+  then
+    health.info(
+      "the zoom by wheel and middle button is off: it needs a newer images.nvim (`images.viewport`). "
+        .. "The zoom keys and `:Hover zoom` work without it."
+    )
   end
 
   -- A keyboard Alt chord arrives only where the terminal sends Alt; on the
@@ -383,18 +396,17 @@ local function check_config()
   -- obvious partner for a `_`. Reported here because the symptom is a key
   -- doing something *else*, which is the hardest kind to attribute: the
   -- picture grows, so the key plainly works, and only the framing is wrong.
-  local zk = config.get().zoom_keys
   if type(rk) == "table" and type(zk) == "table" then
     ---@type table<string, string>
     local held = {}
-    for _, name in ipairs({ "larger", "smaller" }) do
+    for _, name in ipairs({ "larger", "smaller", "wheel_larger", "wheel_smaller" }) do
       for _, lhs in ipairs(keylist(rk[name])) do
         held[lhs] = "resize_keys." .. name
       end
     end
     ---@type string[]
     local clash = {}
-    for _, name in ipairs({ "into", "out", "reset" }) do
+    for _, name in ipairs({ "into", "out", "reset", "wheel_into", "wheel_out", "drag" }) do
       for _, lhs in ipairs(keylist(zk[name])) do
         if held[lhs] then
           clash[#clash + 1] = ("`%s` is zoom_keys.%s and %s"):format(lhs, name, held[lhs])

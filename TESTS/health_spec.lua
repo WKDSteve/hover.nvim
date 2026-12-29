@@ -346,6 +346,29 @@ describe("hover.health, configuration diagnostics", function()
     assert.is_true(any_contains(calls.warn, "no wheel event arrives"))
   end)
 
+  it("warns for the zoom wheel alone too", function()
+    vim.o.mouse = ""
+    config.setup({ resize_keys = { wheel_larger = false, wheel_smaller = false } })
+    assert.is_true(any_contains(run().warn, "no wheel event arrives"))
+    config.setup({
+      resize_keys = { wheel_larger = false, wheel_smaller = false },
+      zoom_keys = { wheel_into = false, wheel_out = false, drag = false },
+    })
+    assert.is_false(any_contains(run().warn, "no wheel event arrives"))
+  end)
+
+  it("says why the wheel does not zoom with an older images.nvim", function()
+    local media = require("hover.preview.media")
+    local real_can_zoom, real_viewport = media.can_zoom, package.loaded["images.viewport"]
+    media.can_zoom = function()
+      return true
+    end
+    package.loaded["images.viewport"] = { API = 1 }
+    local calls = run()
+    media.can_zoom, package.loaded["images.viewport"] = real_can_zoom, real_viewport
+    assert.is_true(any_contains(calls.info, "it needs a newer images.nvim"))
+  end)
+
   it("does not warn about the wheel once 'mouse' is set", function()
     vim.o.mouse = "a"
     config.reset()
@@ -372,6 +395,11 @@ describe("hover.health, configuration diagnostics", function()
     config.setup({ zoom_keys = { into = { "+" } } }) -- resize_keys.larger defaults to "+"
     local calls = run()
     assert.is_true(any_contains(calls.warn, "is also a resize key"))
+  end)
+
+  it("warns when the zoom wheel is a resize wheel too", function()
+    config.setup({ resize_keys = { wheel_larger = { "<ScrollWheelUp>" } } })
+    assert.is_true(any_contains(run().warn, "is also a resize key"))
   end)
 
   it("warns when the copy key is one a dismissal or an open already takes", function()
