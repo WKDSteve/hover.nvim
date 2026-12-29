@@ -29,6 +29,9 @@ local _win = nil
 local _buf = nil
 ---@type integer|nil
 local _augroup = nil
+--- the autocommands of a focus visit; nil outside of one
+---@type integer|nil
+local _leave_group = nil
 ---@type (fun())|nil Teardown for whatever was drawn into the window.
 local _on_close = nil
 ---@type Hover.FloatOpts|nil The options the open float was made with, to put its dismissal back after a focus.
@@ -227,6 +230,16 @@ function M.set_on_close(on_close)
   _on_close = on_close
 end
 
+--- Drop the autocommands of a focus visit, if there was one: asking for a group that does not exist is an error, and
+--- every hover that was only looked at would raise it on closing.
+---@return nil
+local function drop_leave_group()
+  if _leave_group then
+    pcall(api.nvim_del_augroup_by_id, _leave_group)
+    _leave_group = nil
+  end
+end
+
 --- Close the hover window, if any. Safe to call repeatedly.
 ---@param on_close fun()|nil Extra teardown, in addition to any registered via `set_on_close`.
 ---@return nil
@@ -250,7 +263,7 @@ function M.close(on_close)
     pcall(api.nvim_buf_delete, _buf, { force = true })
   end
   _win, _buf, _opts, _focus = nil, nil, nil, nil
-  pcall(api.nvim_del_augroup_by_name, "HoverFocusLeave")
+  drop_leave_group()
   _pinned = false
 end
 
@@ -701,7 +714,7 @@ function M.focus(origin, on_leave)
   end
   _focus = { origin = origin, on_leave = on_leave }
   -- Leaving by mouse click or `<C-w>w` ends the visit like `q`, but stays where the reader went.
-  local leave_group = autocmd.group("HoverFocusLeave", true)
+  _leave_group = autocmd.group("HoverFocusLeave", true)
   autocmd.create("WinLeave", function()
     vim.schedule(function()
       if _focus and api.nvim_get_current_win() ~= _win then
@@ -709,7 +722,7 @@ function M.focus(origin, on_leave)
       end
     end)
   end, {
-    group = leave_group,
+    group = _leave_group,
     buffer = _buf,
     desc = "hover: end the focus visit when the reader leaves",
   })
@@ -726,7 +739,7 @@ function M.unfocus(stay)
     return false
   end
   _focus = nil
-  pcall(api.nvim_del_augroup_by_name, "HoverFocusLeave")
+  drop_leave_group()
   if safe_api.is_valid_buffer(_buf) then
     for _, lhs in ipairs({ "q", "<Esc>" }) do
       pcall(vim.keymap.del, "n", lhs, { buffer = _buf })

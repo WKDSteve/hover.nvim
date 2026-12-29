@@ -250,4 +250,25 @@ describe("hover.focus", function()
     assert.same(0, called, "a borrowed key does not act on the hover while the reader is in it")
     vim.api.nvim_feedkeys("q", "x", false)
   end)
+
+  -- An error a `pcall` holds back can still end up in `:messages` or fail the key that closed the float.
+  it("closes without asking for the augroup of a visit that never was", function()
+    local delete, asked = vim.api.nvim_del_augroup_by_name, {}
+    vim.api.nvim_del_augroup_by_name = function(name)
+      asked[#asked + 1] = name
+      return delete(name)
+    end
+    open_hover()
+    hover.hide()
+    open_hover()
+    hover.focus()
+    vim.api.nvim_feedkeys("q", "x", false)
+    hover.hide()
+    vim.api.nvim_del_augroup_by_name = delete
+    assert.same({}, asked)
+    assert.is_false(
+      (pcall(vim.api.nvim_get_autocmds, { group = "HoverFocusLeave" })),
+      "the group of the visit is gone"
+    )
+  end)
 end)
