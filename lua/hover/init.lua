@@ -2609,6 +2609,30 @@ local function close_opened(target)
   end
 end
 
+--- `what` as `vim.ui.open` has to get it to open just that: it puts the value of `$NAME` into a path, which names
+--- another file then. A `file:` address it leaves alone. Without such a variable `what` comes back as it is.
+---@param target Hover.Target
+---@param what string
+---@return string
+local function unexpanded(target, what)
+  if vim.fs.normalize(what) == vim.fs.normalize(what, { expand_env = false }) then
+    return what
+  end
+  if not is_address(target) then
+    local ok, uri = pcall(require, "lib.nvim.uri")
+    return (ok and uri.from_fname or vim.uri_from_fname)(what)
+  end
+  -- What `vim.ui.open` takes for an address: since Neovim 0.13 one that parses ("https://x:port/" does not).
+  local parse = type(vim.uri) == "table" and vim.uri.parse
+  local as_address
+  if parse then
+    as_address = parse(what) ~= nil
+  else
+    as_address = what:find("%w+:") ~= nil
+  end
+  return as_address and what or (what:gsub("%$", "%%24"))
+end
+
 --- Give `what` to the system. The float of `target` is closed when that worked.
 ---@param target Hover.Target
 ---@param what string
@@ -2634,7 +2658,7 @@ local function system_open(target, what)
     -- raising, so `pcall`'s own success flag says nothing about whether it
     -- opened anything (`LLS-31`). Its first return is the job object on
     -- success, `nil` on failure -- that is the actual answer to check.
-    local ok_ui, handle = pcall(vim.ui.open, what)
+    local ok_ui, handle = pcall(vim.ui.open, unexpanded(target, what))
     if ok_ui and handle then
       close_opened(target)
       return true

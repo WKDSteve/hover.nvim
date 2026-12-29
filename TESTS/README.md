@@ -119,6 +119,7 @@ is about that module specifically, as opposed to the module merely being
 | `config/init.lua` | `config_spec.lua` | |
 | `copy.lua` | `copy_spec.lua` | the clipboard stubbed (lib.nvim's `copy_to_clipboard` may start a process the guards refuse); the text path through a real float, the picture path through `take` |
 | `init.lua` (a file of a directory hover) | `open_literal_spec.lua` | opened by its real name, in the window of the hover or, when that one is gone, in the current one |
+| `init.lua` (what `vim.ui.open` gets) | `open_operand_spec.lua` | without open.nvim: a file with `$NAME` in its name is opened under that name, no value of a variable gets into an address; the real `vim.ui.open`, only the start of the program is replaced |
 | `init.lua` (`ocr`) | `ocr_spec.lua` | `:Hover ocr` / `gO` on a real float: the answers that never reach images.nvim (no hover, no picture) and the key borrow; the OCR itself is images.nvim's |
 | `pointer.lua` | `pointer_spec.lua` | the `<cfile>` reading at a position against `expand()`, when the key listener is registered, which hover the pointer may open and close; the real mouse events are the sheet `hover-mouse-trigger` |
 | `float.lua` | `registry_spec.lua`, `resize_spec.lua`, `zen_spec.lua`, `zoom_spec.lua`, `video_spec.lua` | the most heavily exercised module in the suite; every sizing/positioning path is driven through a real float |
