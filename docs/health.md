@@ -55,12 +55,12 @@ One comes from the trigger:
 
 Two more come from the keys rather than from the switches:
 
-- **A resize wheel key bound while `'mouse'` is empty.** No wheel event reaches Neovim at
+- **A resize or zoom wheel key bound while `'mouse'` is empty.** No wheel event reaches Neovim at
   all, so the mapping is inert rather than broken — and those look identical from the
   outside.
-- **A zoom key that is also a resize key.** Resize is bound first and a key listed twice is
-  taken once, so the overlap means it will resize and never zoom. Reported rather than
-  left to be discovered as a key that does the wrong thing.
+- **A zoom key that is also a resize key**, the wheels included. Resize is bound first and a
+  key listed twice is taken once, so the overlap means it will resize and never zoom.
+  Reported rather than left to be discovered as a key that does the wrong thing.
 
 Further warnings name a `lib.nvim` that is too old, `links.auth` rules that are unusable or
 whose environment variable is unset, `links.pins` entries that are unusable or point at a
