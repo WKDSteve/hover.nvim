@@ -342,6 +342,11 @@ never hold a mapping of its own.
   >, |, =                     zoom a detail in, out, or back to the whole
                               picture. Bound whenever the picture CAN be
                               zoomed
+  <ScrollWheelUp/Down>        the same zoom, around the point under the
+                              pointer. Only over a picture or page that can
+                              be zoomed; elsewhere the wheel scrolls
+  <MiddleMouse>, held         move the magnified view with the pointer. See
+                              |hover-zoom-mouse|
   h, j, k, l                  move the magnified view, or the selection in a
                               directory listing. Bound ONLY while a hover is
                               zoomed in or lists a directory
@@ -631,6 +636,18 @@ would resize and never zoom. `:checkhealth hover` reports that overlap.
 They are borrowed whenever the picture on screen CAN be zoomed, not only while
 it already is.
 
+                                                             *hover-zoom-mouse*
+BY MOUSE: over a picture or page that can be zoomed, the wheel goes a step in
+or out around the point under the pointer, and holding the wheel button while
+the pointer moves carries the view along. `zoom_keys.wheel_into`, `.wheel_out`
+and `.drag`; `false` leaves a key alone. `drag` names the press of any mouse
+button, `<M-LeftMouse>` for one.
+
+Beside the float the wheel scrolls and the middle button pastes as always, or
+runs your own mapping. A text hover does not take them. Turning fast makes one
+view at a time, the last one asked for. Needs 'mouse' to include the mode and
+an images.nvim that has `images.viewport`; without it nothing is taken.
+
 Measured on Windows, 2026-09-02 -- a `magick` start alone is 71 ms, a
 1920x1080 screenshot cropped and fitted 258 ms, a dense image of that size
 502 ms, a 4K source ~900 ms. No format or compression setting brought it
@@ -841,7 +858,15 @@ worth asserting.
     -- Plain characters since 2026-09-03: an Alt chord displaces nothing,
     -- which is worth nothing in a terminal that never sends it. Bound
     -- whenever the picture on screen can be zoomed at all.
-    zoom_keys = { into = { ">" }, out = { "|" }, reset = { "=" } },
+    zoom_keys = {
+      into = { ">" },
+      out = { "|" },
+      reset = { "=" },
+      -- Only while the pointer is over the float; needs 'mouse'.
+      wheel_into = { "<ScrollWheelUp>" },
+      wheel_out = { "<ScrollWheelDown>" },
+      drag = { "<MiddleMouse>" }, -- held down
+    },
     resize_keys = {
       larger = { "+" },
       smaller = { "-" },

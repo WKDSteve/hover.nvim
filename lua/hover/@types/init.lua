@@ -255,6 +255,16 @@
 ---@field into? string|string[] # Default `{ ">" }`.
 ---@field out? string|string[] # Default `{ "|" }`.
 ---@field reset? string|string[] # Default `{ "=" }`.
+---@field wheel_into? string|string[]|false # Default `{ "<ScrollWheelUp>" }`. Zooms at the pointer, and only while it is over the float; needs `'mouse'` set and an images.nvim with `images.viewport`.
+---@field wheel_out? string|string[]|false # Default `{ "<ScrollWheelDown>" }`. Same rule.
+---@field drag? string|string[]|false # Default `{ "<MiddleMouse>" }`. The press of a mouse button; held down over the float, moving the pointer moves the magnified view.
+
+--- What `keymaps.borrow` calls for the mouse half of `zoom_keys`. Rows and columns are 1-based screen cells.
+---@class Hover.MouseZoomHandlers
+---@field wheel fun(steps: integer, row: integer, col: integer)
+---@field grab fun(row: integer, col: integer)
+---@field drag fun(row: integer, col: integer): boolean # `false` when nothing is held
+---@field let_go fun()
 
 --- The key that puts the hover on screen full screen, and takes it back.
 --- Borrowed for *any* hover, unlike `resize_keys.larger`: `F` waits for a

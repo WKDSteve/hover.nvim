@@ -84,7 +84,8 @@ a text one does not.
 *points*, so `<M-ScrollWheelUp>` acts on what it is aimed at: the step happens
 only while the pointer is over the float. Pointing elsewhere does nothing,
 which is a deliberate answer rather than a missing one — the chord means nothing
-else while a float is up.
+else while a float is up. The *plain* wheel is the [zoom](ZOOM.md) of a picture
+that can be zoomed; a key named in both lists resizes.
 
 Two measurements shaped that gate, both against a real Neovim:
 

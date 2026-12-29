@@ -1190,6 +1190,13 @@ local function draw(content)
   end
 
   local dir_browse = (_open and _open.dir_entries) ~= nil
+  local magnifiable = can_magnify(_open)
+  -- Only over a picture that is really drawn, and only with images.nvim's own arithmetic: otherwise the wheel and
+  -- the middle button keep what they do anywhere else.
+  local mouse_zoom = magnifiable
+    and content.canvas ~= nil
+    and content.image_path ~= nil
+    and require("hover.mouse_zoom").available()
   keys.borrow(content, {
     scroll = M.scroll,
     resize = M.resize,
@@ -1204,7 +1211,8 @@ local function draw(content)
     git_fetch = content.git_fetch and M.git_fetch or nil,
     zoom = M.zoom,
     zoomed = ((_open and _open.zoom) or 0) > 0,
-    zoomable = can_magnify(_open),
+    zoomable = magnifiable,
+    mouse_zoom = mouse_zoom and M._mouse_zoom or nil,
     -- Handed over for every target hover, and withheld for a position one --
     -- `M.zen` would only decline there, and a key bound to a refusal is worse
     -- than an unbound one.
@@ -3455,6 +3463,17 @@ local function zoomable()
   return target.path, nil, open, target
 end
 
+---@internal
+--- Whether a zoom renders again rather than crops. A link that answered with a PDF is a page like any other:
+--- re-rendered at a higher DPI rather than cropped. `open.paged` is what `present` recorded from the content, so
+--- this needs no second type test.
+---@param open Hover.Open
+---@param target Hover.Target
+---@return boolean
+local function is_page(open, target)
+  return target.type == "pdf" or (target.type == "url" and open.paged == true)
+end
+
 --- Magnify a detail of the picture on screen, or step back out.
 ---
 --- **This is not `resize`, and the difference is the point.** `resize`
@@ -3500,16 +3519,13 @@ function M.zoom(delta)
   end
 
   local media = require("hover.preview.media")
-  -- A link that answered with a PDF is a page like any other: re-rendered at a
-  -- higher DPI rather than cropped. `_open.paged` is what `present` recorded
-  -- from the content, so this needs no second type test.
-  local is_page = target.type == "pdf" or (target.type == "url" and open.paged == true)
+  local page = is_page(open, target)
 
   -- A picture's ceiling is its own pixels, so they are read once and kept. A
   -- page has none -- it is re-rendered from the document at whatever DPI is
   -- asked for -- so there is nothing to measure and nothing to remember.
   local px
-  if not is_page then
+  if not page then
     px = open.zoom_px or media.pixel_size(path)
     if not px then
       require("hover.notify").info("cannot read this picture's size, so cannot zoom it")
@@ -3524,7 +3540,7 @@ function M.zoom(delta)
     return false
   end
   if level > was then
-    if is_page then
+    if page then
       if not media.pdf_zoom_possible(level) then
         require("hover.notify").info("no more resolution worth rendering for this page")
         return false
@@ -3584,6 +3600,54 @@ function M.nav(dx, dy)
   open.zoom_cx, open.zoom_cy = cx, cy
   return rerender(open, target)
 end
+
+---@internal
+--- What `hover.mouse_zoom` needs of the open hover.
+---@type Hover.MouseZoom.Host
+local mouse_host = {
+  open = function()
+    return float.win() and _open or nil
+  end,
+  view = zoomable,
+  is_page = is_page,
+  redraw = function(open, target, done)
+    next_generation()
+    local generation = _generation
+    build(target, open.bufnr, current_preview_opts(), function(content)
+      -- The placeholder is the whole picture. The view on screen is closer to the next one than that, so it stays.
+      if gone(generation) or (content and content.pending) then
+        return
+      end
+      if content then
+        present(content)
+      end
+      done(content ~= nil)
+    end)
+    return generation
+  end,
+  current = function(generation)
+    return generation == _generation
+  end,
+}
+
+---@internal
+--- The mouse on a picture that can be zoomed, in screen cells (`getmousepos()`): the wheel zooms where it points,
+--- the held button moves the view. Bound by `keymaps.borrow` from `zoom_keys`.
+---@type Hover.MouseZoomHandlers
+M._mouse_zoom = {
+  wheel = function(steps, row, col)
+    require("hover.mouse_zoom").wheel(mouse_host, steps, row, col)
+  end,
+  grab = function(row, col)
+    require("hover.mouse_zoom").grab(mouse_host, row, col)
+  end,
+  drag = function(row, col)
+    return require("hover.mouse_zoom").drag(mouse_host, row, col)
+  end,
+  let_go = function()
+    require("hover.mouse_zoom").let_go()
+  end,
+}
 
 --- Put the hover on screen full screen, or take it back.
 ---

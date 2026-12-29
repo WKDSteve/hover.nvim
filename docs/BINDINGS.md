@@ -64,6 +64,9 @@ key you have mapped yourself since then is left alone.
 | `zoom_keys.into` | `>` | hovers whose picture or PDF page **can** be zoomed | magnify a detail one step |
 | `zoom_keys.out` | `\|` | as above | step back out |
 | `zoom_keys.reset` | `=` | as above | back to the whole picture or page |
+| `zoom_keys.wheel_into` | `<ScrollWheelUp>` | as above, with an images.nvim that has `images.viewport`, and only while the pointer is over the float | magnify one step around the point under the pointer |
+| `zoom_keys.wheel_out` | `<ScrollWheelDown>` | as above | one step back out; the last one is the whole picture |
+| `zoom_keys.drag` | `<MiddleMouse>` | as above | hold the wheel button and move the pointer: the magnified view follows |
 | `position_keys.next` | `<M-n>` | **position hovers only**, and only where more than one contribution is registered | the next plugin with something to say about this place; wraps. An Alt chord arrives only where the terminal sends Alt (on the development machine it does not); `:Hover next` is the same step without a key, and `:checkhealth hover` names the one-minute test |
 | `nav_keys.left` | `h` | **only while zoomed in, or a directory's mini filetree is shown** | move the magnified view left, or up a directory level |
 | `nav_keys.right` | `l` | as above | right, or into the selected entry |
@@ -145,6 +148,14 @@ fall behind.
   is bound first, a key listed twice is taken once, and every hover a zoom key
   is bound for has a picture — so it would resize and never zoom.
   `:checkhealth hover` reports that overlap.
+- **The plain wheel zooms a picture, and a text hover keeps it as it was.** The
+  float is not focusable, so over any hover a turn of the wheel went to the
+  window behind it — and that scroll closed the hover. Over a picture there is
+  nothing to lose by taking it. Beside the float the wheel and the wheel button
+  do what they always did, your own mappings of them included: the key is handed
+  back, typed again and taken once more. `<2-MiddleMouse>` to `<4-MiddleMouse>`
+  are taken too, or the second quick stroke of a drag would paste. Any press of a
+  mouse button works as `zoom_keys.drag`, `<M-LeftMouse>` for one.
 - **They are bound whenever the picture or page *can* be zoomed** rather than
   only while it is: `out` and `reset` decline at level 0 anyway, and a pair
   that appears only after a successful press would be worse than one that is
