@@ -125,7 +125,7 @@ is about that module specifically, as opposed to the module merely being
 | `formats.lua` | `video_spec.lua` | data table + three lookups; no dedicated file needed |
 | `git_batch.lua` | `git_batch_spec.lua` | real git; the end with a killed Neovim included |
 | `health.lua` | `health_spec.lua` | added by the 2026-09-18 audit — had zero coverage before it; see below |
-| `init.lua` | nearly every spec, `late_answer_spec.lua`, `position_async_spec.lua`, `position_then_target_spec.lua`, `line_rerender_spec.lua` | `require("hover")` is the plugin's own public surface; exercised end to end throughout |
+| `init.lua` | nearly every spec, `scheme_question_spec.lua` (one question before `ssh:` and the like, refused with an older lib.nvim), `late_answer_spec.lua`, `position_async_spec.lua`, `position_then_target_spec.lua`, `line_rerender_spec.lua` | `require("hover")` is the plugin's own public surface; exercised end to end throughout |
 | `linkcache.lua` | `linkcache_spec.lua` | driven through `preview.url.fetch` with `lib.nvim.net.curl` stubbed; "a new session" is the in-memory stores dropped with the directory left standing |
 | `notify.lua` | — | a one-line re-export of `lib.nvim.notify`; nothing of its own to test |
 | `persist.lua` | `persist_spec.lua` | |

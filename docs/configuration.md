@@ -147,7 +147,7 @@ borrow condition is in [BINDINGS.md](BINDINGS.md).
 | --- | --- | --- |
 | `keymaps.show` | `false` | Owned, kept. A key for `:Hover show`. No key is claimed unless asked for. |
 | `dismiss_keys` | `{ "q", "<Esc>" }` | **every** hover — anything can be waved away, a picture included |
-| `open_keys` | `{ "gf" }` | Open what the float is showing — through [open.nvim](https://github.com/WKDSteve/open.nvim) when installed, else `vim.ui.open` |
+| `open_keys` | `{ "gf" }` | Open what the float is showing — through [open.nvim](https://github.com/WKDSteve/open.nvim) when installed, else `vim.ui.open`. An address like `ssh:` or `vscode:` is asked about first; with a lib.nvim too old to ask, only an open.nvim that asks itself opens it |
 | `git_keys.fetch` | `{ "gF" }` | A hover that says a commit is missing, in a repository with a remote `origin`: fetch it from there. Never by itself. |
 | `copy_keys.copy` | `{ "Y" }` | **every** hover: copy what the float shows — its lines into the unnamed register and the clipboard (for a commit missing here, its web address alone), or the picture on screen (the zoomed crop, the PDF page) as a file whose path goes there. `Y` already means yank, the float cannot be entered to yank from it (short of `:Hover focus` on a text hover), and `y$` on the line underneath is back when the float closes. See `:Hover copy` |
 | `ocr_keys.ocr` | `{ "gO" }` | **every** hover: read the text out of the picture on screen (an image, the PDF page, the zoomed crop) with images.nvim's OCR (tesseract); the text opens in a scratch split. A hover with no picture answers with one line. See `:Hover ocr` |

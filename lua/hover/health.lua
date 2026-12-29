@@ -161,6 +161,12 @@ local function check_lib()
     return true
   end
 
+  if not require("lib.nvim.fs.open.is_program").asks_schemes then
+    health.warn("lib.nvim: too old to ask about an address like ssh: or vscode:", {
+      "Update lib.nvim: without it such an address is only opened through open.nvim, which asks itself.",
+    })
+  end
+
   health.ok("lib.nvim: available")
   return true
 end

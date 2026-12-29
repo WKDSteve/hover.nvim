@@ -2566,17 +2566,66 @@ local function open_asks()
   return ok and type(util) == "table" and type(util.ask) == "function"
 end
 
+--- Whether open.nvim is there and asks about an address of a scheme like `vscode:`. Its first versions with
+--- `util.ask` did not; `is_link` came after they did.
+---@return boolean
+local function open_asks_schemes()
+  return open_asks() and type(require("open.util").is_link) == "function"
+end
+
+--- Whether an address with neither a web, a mail nor a `file:` scheme goes to `system_open` of Windows, which refuses
+--- it and says so: there is nothing to ask.
+---@return boolean
+local function refused_anyway()
+  if vim.fn.has("win32") == 0 and vim.fn.has("wsl") == 0 then
+    return false
+  end
+  local ok, open = pcall(require, "open")
+  return not (ok and type(open) == "table" and type(open.open) == "function")
+end
+
+--- A complete web or mail address, which is opened without a word.
+---@param address string
+---@return boolean
+local function is_web(address)
+  local lower = address:lower()
+  return not address:find("%c")
+    and (lower:find("^https?://") ~= nil or lower:find("^mailto:") ~= nil)
+end
+
 --- Call `open`, after the questions about `what`: is it on another computer, and is it a program the system would run.
 --- The link is only text in a document.
 ---@param target Hover.Target
 ---@param what string  The path or address of `target`
 ---@param open fun(): boolean|nil
----@param opts { computer_only?: boolean, host_asked?: boolean }  As for `lib.nvim.fs.open.ask_program`
+---@param opts { computer_only?: boolean, host_asked?: boolean, scheme_judged?: boolean }  As for
+---`lib.nvim.fs.open.ask_program`; `scheme_judged`: what gets an address asks about its scheme itself, or runs nothing
 ---@return boolean|nil opened  nil while a question is on screen
 local function ask(target, what, open, opts)
   local warn = require("hover.notify").warn
   if is_address(target) then
+    if is_web(what) then
+      return open()
+    end
     local as_file = require("lib.nvim.uri").as_file
+    local is_file
+    if as_file then
+      is_file = as_file(what) ~= nil
+    else
+      is_file = what:lower():find("^file:") ~= nil
+    end
+    if not is_file then
+      -- `vscode:`, `ssh:`, ...: the system starts whatever it has for the scheme
+      if opts.scheme_judged or refused_anyway() then
+        return open()
+      end
+      if not require("lib.nvim.fs.open.is_program").asks_schemes then
+        local shown = vim.fn.strtrans(what)
+        warn("not opened, and lib.nvim is too old to ask about such an address: " .. shown)
+        return false
+      end
+      return require("lib.nvim.fs.open.ask_program")(what, open, warn)
+    end
     if not as_file then
       -- this lib.nvim would open it without a word
       local why = require("lib.nvim.fs.open.is_program").link(what)
@@ -2584,9 +2633,6 @@ local function ask(target, what, open, opts)
         warn(("not opened, the link %s, and lib.nvim is too old to ask: %s"):format(why, what))
         return false
       end
-      return open()
-    end
-    if not as_file(what) then
       return open()
     end
     if require("lib.nvim.fs.open.is_program").link(what) == "contains a control character" then
@@ -2819,13 +2865,19 @@ function M.open()
           close_opened(target)
           return true
         end
-        return ask(target, what, hand, { host_asked = true, computer_only = in_open })
-      end, { computer_only = true }) ~= false
+        return ask(
+          target,
+          what,
+          hand,
+          { host_asked = true, computer_only = in_open, scheme_judged = open_asks_schemes() }
+        )
+      end, { computer_only = true, scheme_judged = true }) ~= false
     end
   end
 
   -- nil: the question is on screen, and the float goes when the answer is yes
-  return ask(target, what, hand, { computer_only = in_open }) ~= false
+  return ask(target, what, hand, { computer_only = in_open, scheme_judged = open_asks_schemes() })
+    ~= false
 end
 
 --- Copy what the float shows: its lines into the unnamed register and onto
