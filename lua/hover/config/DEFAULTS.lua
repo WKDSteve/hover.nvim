@@ -1110,6 +1110,20 @@ return {
   --- condition would buy nothing while making the pair appear only after a
   --- successful `>`. That is the opposite trade from `nav_keys`, and for the
   --- opposite reason -- there, the key is a motion the whole time.
+  ---
+  --- **`wheel_into`, `wheel_out` and `drag` are the same zoom by mouse**, at
+  --- the point the pointer is on: the wheel goes in and out, the wheel button
+  --- held down moves the view. The plain wheel, not the Alt one
+  --- `resize_keys` has, because over a picture it is free: the float cannot
+  --- be scrolled, so a turn went to the window behind it, and that closed the
+  --- hover. A text hover keeps the wheel as it was. `drag` names the press of
+  --- a mouse button; its drag and release follow from it.
+  ---
+  --- Aimed like the resize wheel, but these keys mean something elsewhere:
+  --- beside the float the wheel scrolls and the middle button pastes, or
+  --- does whatever you mapped it to. They need an images.nvim with
+  --- `images.viewport`; without it they are not bound. `false` or `{}`
+  --- leaves one alone.
   zoom_keys = {
     ---@type string|string[]
     into = { ">" },
@@ -1117,6 +1131,12 @@ return {
     out = { "|" },
     ---@type string|string[]
     reset = { "=" },
+    ---@type string|string[]
+    wheel_into = { "<ScrollWheelUp>" },
+    ---@type string|string[]
+    wheel_out = { "<ScrollWheelDown>" },
+    ---@type string|string[]
+    drag = { "<MiddleMouse>" },
   },
 
   --- Full screen and back, borrowed for *any* hover on screen.

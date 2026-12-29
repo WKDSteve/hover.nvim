@@ -33,6 +33,7 @@ generated and gitignored, so it is not in the checkout — run it when you want 
 | `hover.copy` | What the float shows, into the registers |
 | `hover.persist` | Runtime toggles carried to the next session |
 | `hover.tasks` | The hover over a task id, where tasks.nvim is installed |
+| `hover.mouse_zoom` | The wheel and the held middle button over a picture: they move the view `hover.zoom` keeps, one drawing at a time |
 | `hover.float` | The window |
 | `hover.notify` | Every announcement, through lib.nvim's notifier |
 | `hover.health` | `:checkhealth hover` — see [health.md](health.md) |

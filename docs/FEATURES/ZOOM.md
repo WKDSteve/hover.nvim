@@ -94,6 +94,36 @@ The three plain characters that replaced them do not rest on one argument:
   every press. `:checkhealth hover` reports the clash rather than leaving it to
   be found as a picture that grows instead of a detail that sharpens.
 
+## The mouse: the wheel zooms where it points, the held wheel button moves
+
+Over a picture or a page that can be zoomed, `<ScrollWheelUp>` and
+`<ScrollWheelDown>` go a step in and out, and holding `<MiddleMouse>` while the
+pointer moves carries the view along.
+
+**The plain wheel, because over a picture it was free.** Measured in a terminal
+UI, 2026-12-29: the float is not focusable, so a turn of the wheel over it
+scrolls the window *behind* it, and that scroll dismisses the hover. The middle
+button did worse, it pasted into the text under the float. A text hover is left
+as it was; `resize_keys.wheel_*` keeps its Alt chord for every hover.
+
+**The point under the pointer stays where it is.** Keys zoom around the centre;
+a wheel points. The arithmetic is images.nvim's `images.viewport` (`zoom_at`,
+`drag`), the same one its full-screen view uses, and there is no copy of it
+here: with an images.nvim that lacks it, the mouse is not taken at all.
+
+**A wheel sends events faster than a step can be made**, and the answer is not
+a queue. An event only moves the view, which is arithmetic; one crop runs at a
+time, and when it is done the view as it is *then* is the next one. Ten turns
+during one crop are one more crop. The picture on screen stays up until the
+next is there, where a key shows the whole picture if a step is slow.
+
+**Beside the float nothing changes.** The keys exist only while such a hover is
+up, and a wheel or a click aimed elsewhere is handed on, to your own mapping if
+there is one.
+
+`zoom_keys = { wheel_into = false, wheel_out = false, drag = false }` turns it
+off, one by one or all three.
+
 ## A PDF page: sharper, not merely larger
 
 A page was refused for a while, and the reason was never laziness. **What is on
@@ -236,7 +266,7 @@ reset -> the whole picture;  pan while not zoomed -> false
 ```
 
 What nobody has seen yet is the result **in a terminal**, and whether `h/j/k/l`
-feel right while panning is not a question a spec can be asked at all. Both are
+or the held wheel button feel right while panning is not a question a spec can be asked at all. Both are
 checked by hand, because a terminal is the only thing that can answer it.
 
 **The crop itself is covered now, and was not for a while.** That check

@@ -55,26 +55,40 @@ function M.keylist(v)
   return {}
 end
 
+---@internal
+--- Hand one key back, with the mapping it displaced.
+---@param k Hover.BoundKey
+---@return nil
+local function give_back(k)
+  pcall(vim.keymap.del, "n", k.lhs)
+  if k.saved then
+    pcall(vim.fn.mapset, "n", false, k.saved)
+  end
+  if k.buf and vim.api.nvim_buf_is_valid(k.buf) then
+    pcall(vim.keymap.del, "n", k.lhs, { buffer = k.buf })
+    local saved = k.buf_saved
+    if saved then
+      -- `mapset` puts a buffer-local dict back into the *current* buffer, which by now may be another one.
+      vim.api.nvim_buf_call(k.buf, function()
+        pcall(vim.fn.mapset, "n", false, saved)
+      end)
+    end
+  end
+end
+
+---@type integer Moves with every `release`: a key that stepped aside is taken again only within the same borrow.
+local _borrow = 0
+
 --- Hand back every key currently held, restoring whatever each displaced.
 ---@return nil
 function M.release()
-  for _, k in ipairs(_held) do
-    pcall(vim.keymap.del, "n", k.lhs)
-    if k.saved then
-      pcall(vim.fn.mapset, "n", false, k.saved)
-    end
-    if k.buf and vim.api.nvim_buf_is_valid(k.buf) then
-      pcall(vim.keymap.del, "n", k.lhs, { buffer = k.buf })
-      local saved = k.buf_saved
-      if saved then
-        -- `mapset` puts a buffer-local dict back into the *current* buffer, which by now may be another one.
-        vim.api.nvim_buf_call(k.buf, function()
-          pcall(vim.fn.mapset, "n", false, saved)
-        end)
-      end
-    end
-  end
+  _borrow = _borrow + 1
+  local held = _held
   _held = {}
+  -- Last taken first: one key under two spellings displaced our own mapping the second time.
+  for i = #held, 1, -1 do
+    give_back(held[i])
+  end
 end
 
 ---@internal
@@ -162,6 +176,70 @@ local function pointer_over_float()
   return require("hover.float").contains(pos.screenrow, pos.screencol)
 end
 
+---@internal
+--- Let a mouse key that was not aimed at the float do what it does without this plugin: the key is handed back,
+--- typed again, and taken once more when it has run. So whatever the reader mapped it to runs as they wrote it --
+--- an expression, a buffer-local mapping, the built-in -- which calling a saved right-hand side would not give.
+---@param lhs string
+---@param rhs fun()
+---@param desc string
+---@return nil
+local function step_aside(lhs, rhs, desc)
+  for i = #_held, 1, -1 do
+    if _held[i].lhs == lhs then
+      give_back(table.remove(_held, i))
+    end
+  end
+  local typed = vim.api.nvim_replace_termcodes(lhs, true, false, true)
+  vim.api.nvim_feedkeys(typed, "im", false)
+  local borrow = _borrow
+  vim.schedule(function()
+    if borrow == _borrow and require("hover.float").is_open() then
+      take({}, lhs, rhs, desc)
+    end
+  end)
+end
+
+---@internal
+--- Take a mouse key that acts on the float under the pointer and on nothing else.
+---@param seen table<string, boolean>
+---@param lhs any
+---@param desc string
+---@param act fun(row: integer, col: integer, over: boolean): boolean|nil what it does; `false` when it was not meant
+---@return nil
+local function take_aimed(seen, lhs, desc, act)
+  local function rhs()
+    local ok, pos = pcall(vim.fn.getmousepos)
+    local row, col = 0, 0
+    if ok and type(pos) == "table" then
+      row, col = pos.screenrow, pos.screencol
+    end
+    if act(row, col, require("hover.float").contains(row, col)) == false then
+      step_aside(lhs, rhs, desc)
+    end
+  end
+  take(seen, lhs, rhs, desc)
+end
+
+---@internal
+--- The press, drag and release keys of a mouse button, plain and as the 2nd to 4th of quick clicks: Neovim names
+--- those differently, and unbound the second quick stroke would paste. Empty for a key that is no button press.
+---@param lhs any
+---@return { press: string, drag: string, release: string }[]
+local function button_keys(lhs)
+  local mods, button = tostring(lhs):match("^<([^>]-)(%w+)Mouse>$")
+  if not button or not vim.tbl_contains({ "Left", "Middle", "Right", "X1", "X2" }, button) then
+    return {}
+  end
+  local out = {}
+  for _, count in ipairs(mods:match("%d") and { "" } or { "", "2-", "3-", "4-" }) do
+    local base = "<" .. count .. mods .. button
+    out[#out + 1] =
+      { press = base .. "Mouse>", drag = base .. "Drag>", release = base .. "Release>" }
+  end
+  return out
+end
+
 --- Bind the keys the hover on screen borrows: the dismiss keys always, the
 --- scroll keys only when there is something to scroll, `+` / `-` only when
 --- there is a picture, and the resize wheel for anything at all.
@@ -190,7 +268,7 @@ end
 --- argument stops being readable -- `borrow(c, f, g, h, true)` says nothing
 --- about which of them pans. A fourth condition is one key here.
 ---@param content Hover.Content|nil
----@param handlers { next_answer?: fun(), has_answers?: boolean, scroll?: fun(delta: integer), resize?: fun(delta: integer), nav?: fun(dx: integer, dy: integer), zoom?: fun(delta: integer), zoomed?: boolean, zoomable?: boolean, zen?: fun(), transport?: fun(), transport_step?: fun(delta: integer), transport_seek?: fun(direction: integer), dir_browse?: boolean, dir_click?: fun(line0: integer), dir_expand?: fun(): boolean, git_fetch?: fun() }
+---@param handlers { next_answer?: fun(), has_answers?: boolean, scroll?: fun(delta: integer), resize?: fun(delta: integer), nav?: fun(dx: integer, dy: integer), zoom?: fun(delta: integer), zoomed?: boolean, zoomable?: boolean, mouse_zoom?: Hover.MouseZoomHandlers, zen?: fun(), transport?: fun(), transport_step?: fun(delta: integer), transport_seek?: fun(direction: integer), dir_browse?: boolean, dir_click?: fun(line0: integer), dir_expand?: fun(): boolean, git_fetch?: fun() }
 ---@return nil
 function M.borrow(content, handlers)
   handlers = handlers or {}
@@ -403,6 +481,48 @@ function M.borrow(content, handlers)
         take(seen, lhs, function()
           zoom(delta)
         end, "hover: zoom " .. spec[3])
+      end
+    end
+  end
+
+  -- The same zoom by mouse, where it points. Unlike the resize wheel these are keys that mean something everywhere
+  -- else -- the plain wheel scrolls, the middle button pastes -- so what is not aimed at the float goes on to what
+  -- it was meant for. After the resize wheel, so a key configured for both keeps the older meaning.
+  local mouse = handlers.mouse_zoom
+  if mouse then
+    local zk = type(cfg.zoom_keys) == "table" and cfg.zoom_keys or {}
+    for _, spec in ipairs({ { zk.wheel_into, 1, "in" }, { zk.wheel_out, -1, "out" } }) do
+      for _, lhs in ipairs(M.keylist(spec[1])) do
+        take_aimed(
+          seen,
+          lhs,
+          "hover: zoom " .. spec[3] .. " where the pointer is",
+          function(row, col, over)
+            if not over then
+              return false
+            end
+            mouse.wheel(spec[2], row, col)
+          end
+        )
+      end
+    end
+    for _, lhs in ipairs(M.keylist(zk.drag)) do
+      for _, key in ipairs(button_keys(lhs)) do
+        take_aimed(seen, key.press, "hover: take hold of the picture", function(row, col, over)
+          mouse.let_go()
+          if not over then
+            return false
+          end
+          mouse.grab(row, col)
+        end)
+        take_aimed(seen, key.drag, "hover: move the picture", function(row, col, over)
+          return mouse.drag(row, col) or over
+        end)
+        take_aimed(seen, key.release, "hover: let go of the picture", function(row, col, over)
+          local held = mouse.drag(row, col)
+          mouse.let_go()
+          return held or over
+        end)
       end
     end
   end

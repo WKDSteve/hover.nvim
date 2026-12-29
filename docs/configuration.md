@@ -161,6 +161,9 @@ borrow condition is in [BINDINGS.md](BINDINGS.md).
 | `zoom_keys.into` | `{ ">" }` | whenever the hover on screen **can** be zoomed. Plain characters since 2026-09-03: the Alt chords they replaced displace nothing, which is worth nothing in a terminal that never sends them |
 | `zoom_keys.out` | `{ "\|" }` | as above |
 | `zoom_keys.reset` | `{ "=" }` | as above |
+| `zoom_keys.wheel_into` | `{ "<ScrollWheelUp>" }` | as above, and only with an images.nvim that has `images.viewport`. Zooms around the point under the pointer, and only while the pointer is over the float; elsewhere the wheel scrolls, or does what you mapped it to. A text hover does not take it. Needs `'mouse'` to include your mode |
+| `zoom_keys.wheel_out` | `{ "<ScrollWheelDown>" }` | as above |
+| `zoom_keys.drag` | `{ "<MiddleMouse>" }` | as above: the press of a mouse button. Held down over the float it moves the magnified view, and pastes nothing there. `<M-LeftMouse>` works too |
 | `nav_keys.left` | `{ "h" }` | **only while a hover is zoomed in, or shows a directory's mini filetree** — the narrowest borrow here, and the strongest case: unbound, `h` moves the cursor and the dismissal takes the picture (or the listing) away. For a directory this reads as "up a level" rather than panning — see [What it does and what not](scope.md) |
 | `nav_keys.right` | `{ "l" }` | as above; "into the selected entry" for a directory |
 | `nav_keys.up` | `{ "k" }` | as above; the previous entry for a directory |

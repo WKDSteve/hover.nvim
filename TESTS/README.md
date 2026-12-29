@@ -110,7 +110,7 @@ is about that module specifically, as opposed to the module merely being
 | `bare_url.lua` | `bare_url_spec.lua` | added by the 2026-09-18 audit (see below) |
 | `bindings/autocmds.lua` | `registry_spec.lua` | `attach`/`anything_to_show`/`detach_all` all directly exercised, including that a wiped buffer and `detach_all` take back the records and the group (`taking it back`) |
 | `bindings/init.lua` | — | three-line aggregator, no branching of its own; each of the three `setup()`s it calls is covered where it is used directly |
-| `bindings/keymaps.lua` | `playback_spec.lua`, `resize_spec.lua`, `zen_spec.lua`, `zoom_spec.lua`, `office`/`shot` via others | borrow/release behaviour asserted directly in each |
+| `bindings/keymaps.lua` | `mouse_zoom_spec.lua`, `playback_spec.lua`, `resize_spec.lua`, `zen_spec.lua`, `zoom_spec.lua`, `office`/`shot` via others | borrow/release behaviour asserted directly in each |
 | `bindings/usrcmds.lua` | `docs_spec.lua`, `resize_spec.lua`, `switches_spec.lua`, `usrcmds_help_spec.lua`, `zen_spec.lua`, `zoom_spec.lua` | route table cross-checked against `docs/commands.md` in `docs_spec.lua`; every positional argument has a one-line text for lib.nvim's option float in `usrcmds_help_spec.lua` |
 | `cache.lua` | `shot_spec.lua`, `switches_spec.lua`, `url_spec.lua`, `webpdf_spec.lua` | |
 | `classify.lua` | `classify_spec.lua` | added by the 2026-09-18 audit — previously reached only incidentally, with an already-existing path handed to it |
@@ -120,6 +120,7 @@ is about that module specifically, as opposed to the module merely being
 | `copy.lua` | `copy_spec.lua` | the clipboard stubbed (lib.nvim's `copy_to_clipboard` may start a process the guards refuse); the text path through a real float, the picture path through `take` |
 | `init.lua` (a file of a directory hover) | `open_literal_spec.lua` | opened by its real name, in the window of the hover or, when that one is gone, in the current one |
 | `init.lua` (`ocr`) | `ocr_spec.lua` | `:Hover ocr` / `gO` on a real float: the answers that never reach images.nvim (no hover, no picture) and the key borrow; the OCR itself is images.nvim's |
+| `mouse_zoom.lua` | `mouse_zoom_spec.lua` | the wheel and the held middle button over a zoomable hover, with stand-ins for the crop, the drawing, `images.viewport` and the pointer; that every key goes back on each way of closing. How it looks and feels in a terminal is a check by hand |
 | `pointer.lua` | `pointer_spec.lua` | the `<cfile>` reading at a position against `expand()`, when the key listener is registered, which hover the pointer may open and close; the real mouse events are the sheet `hover-mouse-trigger` |
 | `float.lua` | `registry_spec.lua`, `resize_spec.lua`, `zen_spec.lua`, `zoom_spec.lua`, `video_spec.lua` | the most heavily exercised module in the suite; every sizing/positioning path is driven through a real float |
 | `formats.lua` | `video_spec.lua` | data table + three lookups; no dedicated file needed |

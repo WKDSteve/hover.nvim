@@ -779,6 +779,19 @@ function M.pdf_window(base_px, level, cx, cy)
   }, level, cx, cy)
 end
 
+--- The pixel size of the plain rendering of a page, or nil while there is none on disk. Never renders one.
+---@param path string
+---@param page integer
+---@return Hover.Preview.Dims|nil
+function M.page_size(path, page)
+  local key = view_key(path, page, PDF_BASE_DPI, nil)
+  local png = key and _pages[key]
+  if png and vim.uv.fs_stat(png) then
+    return pixel_size(png)
+  end
+  return nil
+end
+
 --- Whether a magnified *page* can be produced at all.
 ---
 --- pdfport has to be there and new enough to rasterize a window of a page
