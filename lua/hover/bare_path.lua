@@ -331,6 +331,9 @@ local function gopath_can_help(token)
   return not token:find("[/\\]")
 end
 
+-- `:\\` as in `http:\\host`: a URL for Neovim up to 0.12, two path separators behind a colon since
+local BACKSLASH_URL = vim.fn.has("nvim-0.13") == 0
+
 ---@internal
 --- What `<cfile>` would read with the cursor on byte `col` (0-based). `expand()` only knows the cursor, so this
 --- follows Neovim's `file_name_in_line`: the next 'isfname' character at or behind `col`, widened both ways, with
@@ -348,7 +351,7 @@ local function cfile_at(line, col)
     return vim.fn.match(line:sub(i, next_of(i) - 1), [[^\f]]) == 0
   end
   local function url(i)
-    return line:find("^://", i) ~= nil or line:find("^:\\\\", i) ~= nil
+    return line:find("^://", i) ~= nil or (BACKSLASH_URL and line:find("^:\\\\", i) ~= nil)
   end
 
   local first = col + 1 + vim.str_utf_start(line, col + 1)
@@ -360,7 +363,12 @@ local function cfile_at(line, col)
   end
   while first > 1 do
     local before = first - 1 + vim.str_utf_start(line, first - 1)
-    if first > 2 and line:find("^%a:[\\/]", first - 2) then
+    -- a drive is one letter: the `p` of `ftp:\` is none
+    if
+      first > 2
+      and line:find("^%a:[\\/]", first - 2)
+      and not (first > 3 and line:find("^%w", first - 3))
+    then
       before = first - 2
     end
     -- Neovim takes a multibyte character in front along whatever it is.
