@@ -528,6 +528,8 @@ describe("the mouse on a zoomable hover", function()
         end
         close()
         settle()
+        -- a hover that took its place holds the middle button for itself
+        hover.hide()
         vim.api.nvim_set_current_win(win)
         for _, lhs in ipairs(LHS) do
           assert.same(before[lhs], vim.fn.maparg(lhs, "n", false, true), lhs)
@@ -563,8 +565,9 @@ describe("the mouse on a zoomable hover", function()
   end)
 
   describe("leaves the mouse alone", function()
+    -- not the press of the middle button: every hover holds it, so that it pastes nothing (middle_click_spec.lua)
     local function untouched()
-      for _, lhs in ipairs({ IN, OUT, MIDDLE, "<MiddleDrag>", "<2-MiddleMouse>" }) do
+      for _, lhs in ipairs({ IN, OUT, "<MiddleDrag>" }) do
         assert.equals("", vim.fn.maparg(lhs, "n"), lhs .. " was taken")
       end
     end
@@ -620,7 +623,7 @@ describe("the mouse on a zoomable hover", function()
     show("pic.png")
     assert.equals("hover: move the picture", desc("<M-LeftDrag>"))
     assert.equals("", vim.fn.maparg("x", "n"))
-    assert.equals("", vim.fn.maparg(MIDDLE, "n"))
+    assert.equals("", vim.fn.maparg("<MiddleDrag>", "n"))
   end)
 
   it("zooms a PDF page by rendering the part again", function()
