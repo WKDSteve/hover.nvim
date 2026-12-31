@@ -347,6 +347,8 @@ never hold a mapping of its own.
                               zoomed in or lists a directory
   <LeftMouse>                 open the entry under the pointer, in a
                               directory listing only
+  <MiddleMouse>               nothing, over the float: it would paste into the
+                              buffer behind it. Beside the float it is as ever
 <
 Both scroll pairs are bound, because a key that is not on the keyboard cannot
 be pressed: laptop and 60% layouts often reach PageUp/PageDown only through an

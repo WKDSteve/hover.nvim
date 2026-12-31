@@ -169,6 +169,13 @@ fall behind.
   nobody anything. What replaces the content condition is a position one: the
   step happens only while the pointer is over the float, border ring
   included. `:Hover resize` is the third way in and takes no key at all.
+- **A middle click on the float pastes nothing.** The float is not focusable, so
+  Neovim gives the click to the window behind it, and there it pasted the
+  clipboard. `<MiddleMouse>`, and `<2-MiddleMouse>` to `<4-MiddleMouse>` for
+  quick clicks, are therefore held in Normal and Visual mode while any hover is
+  up. Beside the float the click pastes as ever, or does what you mapped it to:
+  the key is handed back, typed again and held once more. There is no setting for
+  it; a key list above that names the button wins.
 
 The cost of `q` being borrowed is that it records no macro for as long as one
 float is up, and none after it. That is the deliberate trade for a dismissal

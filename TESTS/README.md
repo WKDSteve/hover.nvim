@@ -79,6 +79,7 @@ what is left for a person (`judge` and `manual`).
 | `hover-video-enter` | — | `<CR>` twice, once and three times on a real video (ffmpeg), the players and the question for the monitor slow stand-ins: one player at most, stopped by the second press, the still back, the editor answers in between; the same with the player of the system. Linux, needs media.nvim | the picture, the mpv window, two monitors |
 | `hover-ocr-fake` | — | `gO` with the real images.nvim and a tesseract stand-in: one start for the picture on screen, its text in the scratch split; no picture, no tesseract: said in one line | `hover-ocr` with the real tesseract |
 | `hover-links-trigger` | — | bare paths and commit ids off, no source registered, the real CursorHold: a markdown link and (with `links web`) an address open by themselves; no trigger in a buffer where no link could; `:Hover links on` and `:Hover auto <type>` reach the buffers opened before | — |
+| `hover-middle-click` | — | real middle clicks (`nvim_input_mouse`, a `g:clipboard` of the sheet) while a text hover is up: on the float, single, quick and in Visual mode, nothing is pasted behind it; beside it the clipboard is pasted, or the reader's own mapping runs, which is back after the hover | — |
 | `hover-mouse-trigger` | — | `trigger = { "mouse" }` with real pointer moves (`nvim_input_mouse`): the file under the pointer opens, the cursor stays; on the float it stays; nothing over other text, behind a line, the number column, the status line, a closed fold; a second window; the reader's `<MouseMove>` mapping runs; beside `CursorHold` neither takes the other's float | a real mouse in a terminal |
 
 The network in a sheet is a stub (`_G.net_stub` in `TESTS/sheets/_helpers.lua`
@@ -112,6 +113,7 @@ is about that module specifically, as opposed to the module merely being
 | `bindings/init.lua` | — | three-line aggregator, no branching of its own; each of the three `setup()`s it calls is covered where it is used directly |
 | `bindings/keymaps.lua` | `playback_spec.lua`, `resize_spec.lua`, `zen_spec.lua`, `zoom_spec.lua`, `office`/`shot` via others | borrow/release behaviour asserted directly in each |
 | `bindings/usrcmds.lua` | `docs_spec.lua`, `resize_spec.lua`, `switches_spec.lua`, `usrcmds_help_spec.lua`, `zen_spec.lua`, `zoom_spec.lua` | route table cross-checked against `docs/commands.md` in `docs_spec.lua`; every positional argument has a one-line text for lib.nvim's option float in `usrcmds_help_spec.lua` |
+| `bindings/middle_click.lua` | `middle_click_spec.lua` | on the float, beside it, Normal and Visual mode, global and buffer-local mappings handed back; the real clicks and the paste are the sheet `hover-middle-click` |
 | `cache.lua` | `shot_spec.lua`, `switches_spec.lua`, `url_spec.lua`, `webpdf_spec.lua` | |
 | `classify.lua` | `classify_spec.lua` | added by the 2026-09-18 audit — previously reached only incidentally, with an already-existing path handed to it |
 | `config/auto_types.lua` | `switches_spec.lua` | one function, one branch (append `"position"`, sort); exercised as a dependency |

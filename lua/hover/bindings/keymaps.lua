@@ -492,6 +492,19 @@ function M.borrow(content, handlers)
       end, "hover: show the selected folder open in place, or close it")
     end
   end
+
+  -- For every hover, and last: a key configured for something else keeps that meaning.
+  require("hover.bindings.middle_click").guard(seen)
+end
+
+local release_keys = M.release
+
+--- Hand back every key currently held, the middle mouse button included.
+---@return nil
+function M.release()
+  -- Taken last, so given back first.
+  require("hover.bindings.middle_click").release()
+  release_keys()
 end
 
 --- Whether any key is currently held. Read by `:checkhealth hover`, which

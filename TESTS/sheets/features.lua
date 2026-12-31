@@ -50,6 +50,13 @@ return {
     docs = "docs/commands.md",
   },
   {
+    id = "hover.middle-click",
+    title = "A middle click on the float pastes nothing into the buffer behind it",
+    surface = { "binding:<MiddleMouse>" },
+    perf = "skip:starts no process: a click is looked at in the editor",
+    docs = "docs/BINDINGS.md",
+  },
+  {
     id = "hover.mouse-trigger",
     title = "Resting the mouse pointer on a target shows it, without moving the text cursor",
     surface = { "config:trigger" },
