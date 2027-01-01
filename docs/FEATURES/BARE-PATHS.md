@@ -117,6 +117,11 @@ help (the token contains `...` or `…`, or has no slash at all), and an explici
 `gopath_can_help`: a relative path that exists elsewhere in the project stops
 resolving on the timer.
 
+On an explicit request gopath answers first, with one exception: a file it only
+found by its name somewhere else does not beat what stands where the text
+points. `docs/` beside the document is that folder, not a script called `docs`
+in some plugin.
+
 **A correction from 2026-09-03, made by measuring the same thing from the
 other side.** This number saw one cost where there were two, because it was
 taken in a buffer that had a language server attached:

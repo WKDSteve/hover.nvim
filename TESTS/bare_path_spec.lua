@@ -398,4 +398,30 @@ describe("bare_path, when gopath is asked at all", function()
     resolve("see docs/nope-not-here.md ok", "docs/nope", { force = true })
     assert.equals(1, asked)
   end)
+
+  ---@param source string
+  local function answers(source)
+    package.loaded["gopath.resolve"].resolve_at_cursor = function()
+      return { path = "/elsewhere/docs", exists = true, kind = "file", source = source }
+    end
+  end
+
+  it("prefers what stands there over a file of that name elsewhere", function()
+    for _, source in ipairs({ "tailsearch", "linepath-tail" }) do
+      answers(source)
+      assert.equals("docs/", resolve("see docs/ for more", "docs/", { force = true }).target)
+    end
+  end)
+
+  it("keeps the find by name where nothing stands there", function()
+    answers("tailsearch")
+    local src = resolve("see gone/docs for more", "gone/docs", { force = true })
+    assert.equals("/elsewhere/docs", src.target)
+  end)
+
+  it("keeps an answer of gopath that is no guess", function()
+    answers("builtin")
+    local src = resolve("see docs/ for more", "docs/", { force = true })
+    assert.equals("/elsewhere/docs", src.target)
+  end)
 end)

@@ -244,6 +244,7 @@ end
 --- enabled, and confirms the path exists.
 ---@return string|nil path absolute path
 ---@return integer|nil line 1-based line the target named, if any
+---@return boolean|nil guessed found by its name somewhere else, not where the text points
 local function via_gopath()
   local ok, gopath = pcall(require, "gopath.resolve")
   if not ok or type(gopath.resolve_at_cursor) ~= "function" then
@@ -267,7 +268,8 @@ local function via_gopath()
   -- gopath resolves `:line:col` suffixes as part of its job, so the line is
   -- already known here -- under res.range, not res.line. It used to be
   -- thrown away, and the fix that was meant to stop that never actually did.
-  return res.path, res.range and type(res.range.line) == "number" and res.range.line or nil
+  local line = res.range and type(res.range.line) == "number" and res.range.line or nil
+  return res.path, line, res.source == "tailsearch" or res.source == "linepath-tail"
 end
 
 ---@internal
@@ -607,11 +609,18 @@ function M.under_cursor(bufnr, opts)
   local resolved, target_line, target_line_end
   local gopath_ok = not opts.at and not line_has_network_path(line)
   if opts.force then
+    local guessed
     if gopath_ok then
-      resolved, target_line = via_gopath()
+      resolved, target_line, guessed = via_gopath()
     end
-    if not resolved then
-      resolved, target_line, target_line_end = via_cfile(bufnr, cfile)
+    -- What stands where the text points beats a file of that name elsewhere:
+    -- gopath finds files only, so for `docs/` it came back with a script
+    -- called `docs` out of another plugin.
+    if not resolved or guessed then
+      local path, first, last = via_cfile(bufnr, cfile)
+      if path then
+        resolved, target_line, target_line_end = path, first, last
+      end
     end
   else
     resolved, target_line, target_line_end = via_cfile(bufnr, cfile)
