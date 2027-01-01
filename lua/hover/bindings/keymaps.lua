@@ -455,10 +455,10 @@ function M.borrow(content, handlers)
   -- in the editor (position the cursor, switch windows), and the wheel's Alt
   -- chord never did. Swallowing `<LeftMouse>` outright would freeze ordinary
   -- clicking anywhere on screen for as long as a directory hover is up, so a
-  -- click that does not land on the float is replayed as a real left-button
-  -- press through `nvim_input_mouse` -- the low-level event, not a fed key --
-  -- so it drives Neovim's own click handling directly rather than re-entering
-  -- this same mapping and recursing on it.
+  -- click that does not land on the float is fed on as Neovim's own
+  -- `<LeftMouse>`, without mappings, so it cannot come back here. Not through
+  -- `nvim_input_mouse`: a second press in the same place is a double click,
+  -- and what the reader maps to `<2-LeftMouse>` ran on a single one.
   --
   -- **Assumes the left button specifically**, whatever `dir_keys.click` is
   -- reconfigured to: there is exactly one "the click this key would otherwise
@@ -476,7 +476,8 @@ function M.borrow(content, handlers)
         if line then
           handlers.dir_click(line)
         elseif ok and type(pos) == "table" then
-          vim.api.nvim_input_mouse("left", "press", "", 0, pos.screenrow - 1, pos.screencol - 1)
+          local click = vim.api.nvim_replace_termcodes("<LeftMouse>", true, false, true)
+          vim.api.nvim_feedkeys(click, "n", false)
         end
       end, "hover: open the directory entry under the pointer")
     end

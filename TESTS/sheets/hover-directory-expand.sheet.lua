@@ -114,6 +114,11 @@ return {
     { keys = "o", note = "a folder open" },
     { wait = [[_G.float_text():find("client.md", 1, true) ~= nil]] },
     {
+      lua = [[_G.double = 0
+      vim.keymap.set("n", "<2-LeftMouse>", function() _G.double = _G.double + 1 end)]],
+      note = "something of the reader's on the double click",
+    },
+    {
       lua = [[vim.api.nvim_input_mouse("left", "press", "", 0, 15, 70)
       vim.api.nvim_input_mouse("left", "release", "", 0, 15, 70)]],
       note = "a click on the note, beside the float",
@@ -123,6 +128,8 @@ return {
       expect = [[_G.eq(vim.api.nvim_win_get_cursor(0)[1], 16)]],
       note = "the click was an ordinary click: the cursor is on the line clicked",
     },
+    { expect = [[_G.eq(_G.double, 0)]], note = "one click is no double click" },
+    { lua = [[vim.keymap.del("n", "<2-LeftMouse>")]] },
     {
       expect = [[_G.eq(vim.fn.maparg("o", "n"), _G.before.o)]],
       note = "the key is free again",
